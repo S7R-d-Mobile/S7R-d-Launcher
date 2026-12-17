@@ -89,8 +89,8 @@ class AppRepository(private val context: Context) {
         return bmp
     }
 
-    fun launch(app: AppEntry, bounds: Rect? = null) =
-        launcherApps.startMainActivity(app.component, app.user, bounds, null)
+    fun launch(app: AppEntry, bounds: Rect? = null, opts: android.os.Bundle? = null) =
+        launcherApps.startMainActivity(app.component, app.user, bounds, opts)
 
     fun openAppInfo(app: AppEntry) =
         launcherApps.startAppDetailsActivity(app.component, app.user, null, null)

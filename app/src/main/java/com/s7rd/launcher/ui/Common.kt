@@ -1,5 +1,9 @@
 package com.s7rd.launcher.ui
 
+import androidx.compose.foundation.Canvas
+import androidx.compose.animation.core.*
+import androidx.compose.ui.layout.positionInWindow
+import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
@@ -148,13 +152,16 @@ fun AppTile(
     val interaction = remember { MutableInteractionSource() }
     val pressed by interaction.collectIsPressedAsState()
     val scale by animateFloatAsState(if (pressed) 0.88f else 1f, spring(dampingRatio = 0.45f, stiffness = 600f), label = "press")
+    val rootView = androidx.compose.ui.platform.LocalView.current
+    var tapRect by remember { mutableStateOf<android.graphics.Rect?>(null) }
     val tileMod = Modifier
+        .onGloballyPositioned { c -> val p = c.positionInWindow(); tapRect = android.graphics.Rect(p.x.toInt(), p.y.toInt(), (p.x + c.size.width).toInt(), (p.y + c.size.height).toInt()) }
         .graphicsLayer { scaleX = scale; scaleY = scale }
         .clip(RoundedCornerShape(16.dp))
         .combinedClickable(
             interactionSource = interaction,
             indication = null,
-            onClick = { if (s.haptics) haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove); onClick() },
+            onClick = { if (s.haptics) haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove); tapRect?.let { com.s7rd.launcher.LaunchFx.tapped(rootView, it) }; onClick() },
             onLongClick = {
                 if (s.haptics) haptic.performHapticFeedback(HapticFeedbackType.LongPress)
                 shortcuts = vm?.repo?.shortcuts(app).orEmpty()
@@ -171,12 +178,13 @@ fun AppTile(
             if (badge > 0 && s.badges) Badge(badge)
         } else Column(
             Modifier
+                .onGloballyPositioned { c -> val p = c.positionInWindow(); tapRect = android.graphics.Rect(p.x.toInt(), p.y.toInt(), (p.x + c.size.width).toInt(), (p.y + c.size.height).toInt()) }
                 .graphicsLayer { scaleX = scale; scaleY = scale }
                 .clip(RoundedCornerShape(16.dp))
                 .combinedClickable(
                     interactionSource = interaction,
                     indication = null,
-                    onClick = { if (s.haptics) haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove); onClick() },
+                    onClick = { if (s.haptics) haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove); tapRect?.let { com.s7rd.launcher.LaunchFx.tapped(rootView, it) }; onClick() },
                     onLongClick = {
                         if (s.haptics) haptic.performHapticFeedback(HapticFeedbackType.LongPress)
                         shortcuts = vm?.repo?.shortcuts(app).orEmpty()
@@ -186,7 +194,8 @@ fun AppTile(
                 .padding(6.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
-            Box {
+            Box(contentAlignment = Alignment.Center) {
+                if (s.iconGlow && !LocalLite.current) IconGlow(s.iconSize, pressed)
                 AppIconImage(app, s)
                 if (app.isWork) Box(
                     Modifier.align(Alignment.BottomEnd).size(14.dp).clip(CircleShape)
@@ -296,5 +305,18 @@ fun CompactSearch(
         }
         if (value.isNotEmpty()) Text("✕", color = Color.White.copy(alpha = 0.7f), fontSize = 14.sp, modifier = Modifier.clip(CircleShape).clickable { onChange("") }.padding(8.dp))
         trailing()
+    }
+}
+
+
+/** Soft breathing S7R-d glow behind an icon; brighter while pressed. */
+@Composable
+fun IconGlow(size: Int, pressed: Boolean) {
+    val inf = rememberInfiniteTransition(label = "glow")
+    val breathe by inf.animateFloat(0.18f, 0.32f, infiniteRepeatable(tween(2600, easing = FastOutSlowInEasing), RepeatMode.Reverse), label = "b")
+    val a by animateFloatAsState(if (pressed) 0.7f else breathe, tween(160), label = "a")
+    val c = Purple
+    Canvas(Modifier.size((size * 1.35f).dp)) {
+        drawCircle(Brush.radialGradient(listOf(c.copy(alpha = a), Color.Transparent), center, this.size.minDimension / 2), this.size.minDimension / 2)
     }
 }

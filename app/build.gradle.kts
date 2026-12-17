@@ -14,8 +14,8 @@ android {
         applicationId = "com.s7rd.launcher"
         minSdk = 26
         targetSdk = 35
-        versionCode = 20
-        versionName = "2.1"
+        versionCode = 21
+        versionName = "2.2"
     }
 
     // Release key: keystore.properties (kept out of the source zip). Back it up: updates must use the same key.

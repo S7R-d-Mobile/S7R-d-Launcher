@@ -45,6 +45,8 @@ enum class Skin(val label: String, val blurb: String) {
     Term("Linux terminal", "Hacker-style terminal: green on black, type commands"),
 }
 enum class LockMethod(val label: String) { Biometric("Fingerprint / face"), Pin("Number PIN"), Password("Letters password") }
+enum class PageEffect(val label: String) { Flat("Flat"), Cube("Cube"), Depth("Depth"), Zoom("Zoom"), Fade("Fade"), Flip("Flip") }
+enum class OpenAnim(val label: String) { Zoom("Zoom from icon"), Reveal("Circle reveal"), Off("Phone default") }
 enum class LiteMode(val label: String) { Auto("Auto"), On("On"), Off("Off") }
 
 enum class SwipeDown(val label: String) { Notifications("Notifications"), QuickSettings("Quick settings"), Search("App search"), Nothing("Nothing") }
@@ -88,6 +90,9 @@ data class Settings(
     val hideNavBar: Boolean = false,
     val darkBarIcons: Boolean = false,
     val labelSize: Int = 12,
+    val pageEffect: PageEffect = PageEffect.Depth,
+    val openAnim: OpenAnim = OpenAnim.Zoom,
+    val iconGlow: Boolean = true,
 ) {
     fun save(p: SharedPreferences) = p.edit()
         .putString("iconShape", iconShape.name).putString("iconPack", iconPack.name).putString("accent", accent.name)
@@ -104,7 +109,7 @@ data class Settings(
         .putString("skin", skin.name).putString("liteMode", liteMode.name)
         .putString("lockMethod", lockMethod.name).putBoolean("lockBio", lockBio).putBoolean("lockSettings", lockSettings).putInt("relockSec", relockSec)
         .putBoolean("hideStatusBar", hideStatusBar).putBoolean("hideNavBar", hideNavBar).putBoolean("darkBarIcons", darkBarIcons)
-        .putInt("labelSize", labelSize).apply()
+        .putInt("labelSize", labelSize).putString("pageEffect", pageEffect.name).putString("openAnim", openAnim.name).putBoolean("iconGlow", iconGlow).apply()
 
     companion object {
         private fun ga(p: SharedPreferences, k: String, d: GestureAction) =
@@ -148,6 +153,9 @@ data class Settings(
                 hideNavBar = p.getBoolean("hideNavBar", d.hideNavBar),
                 darkBarIcons = p.getBoolean("darkBarIcons", d.darkBarIcons),
                 labelSize = p.getInt("labelSize", d.labelSize),
+                pageEffect = runCatching { PageEffect.valueOf(p.getString("pageEffect", null)!!) }.getOrDefault(d.pageEffect),
+                openAnim = runCatching { OpenAnim.valueOf(p.getString("openAnim", null)!!) }.getOrDefault(d.openAnim),
+                iconGlow = p.getBoolean("iconGlow", d.iconGlow),
             )
         }
     }

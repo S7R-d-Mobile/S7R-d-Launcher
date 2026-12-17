@@ -269,6 +269,22 @@ fun SettingsScreen(vm: LauncherViewModel, onClose: () -> Unit, onOpenLink: () ->
             }
         }
 
+        // ---------------- Animations
+        if (show("look", "Animations")) item {
+            S7rdCard("Animations") {
+                Text("Page swipe effect", color = Color.White, fontSize = 14.sp)
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    com.s7rd.launcher.PageEffect.entries.forEach { e -> FilterChip(selected = s.pageEffect == e, onClick = { set { it.copy(pageEffect = e) } }, label = { Text(e.label) }) }
+                }
+                Text("Opening apps", color = Color.White, fontSize = 14.sp, modifier = Modifier.padding(top = 6.dp))
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    com.s7rd.launcher.OpenAnim.entries.forEach { e -> FilterChip(selected = s.openAnim == e, onClick = { set { it.copy(openAnim = e) } }, label = { Text(e.label) }) }
+                }
+                SwitchRow("Glow behind icons", s.iconGlow) { v -> set { it.copy(iconGlow = v) } }
+                Text("Lite mode turns these off automatically on slow phones.", color = Color.White.copy(alpha = 0.55f), fontSize = 11.sp)
+            }
+        }
+
         // ---------------- Dock
         if (show("home", "Dock")) item {
             S7rdCard("Dock") {
@@ -654,7 +670,7 @@ fun SettingsScreen(vm: LauncherViewModel, onClose: () -> Unit, onOpenLink: () ->
         item {
             Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
                 Wordmark(size = 18)
-                Text("BUILT DIFFERENT · v2.1", color = Purple, fontSize = 10.sp, letterSpacing = 4.sp, fontWeight = FontWeight.Black)
+                Text("BUILT DIFFERENT · v2.2", color = Purple, fontSize = 10.sp, letterSpacing = 4.sp, fontWeight = FontWeight.Black)
             }
         }
     }

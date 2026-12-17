@@ -169,7 +169,8 @@ class LauncherViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     fun launch(app: AppEntry): Boolean {
-        val ok = runCatching { repo.launch(app) }.isSuccess
+        val (bounds, opts) = LaunchFx.take(if (settings.value.isLite(getApplication())) OpenAnim.Off else settings.value.openAnim)
+        val ok = runCatching { repo.launch(app, bounds, opts) }.recoverCatching { repo.launch(app) }.isSuccess
         if (ok) {
             val c = counts.value.toMutableMap(); c[app.key] = (c[app.key] ?: 0) + 1
             counts.value = c; writeList(KEY_COUNTS, c.map { "${it.value}|${it.key}" })

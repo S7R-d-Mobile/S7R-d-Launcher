@@ -16,6 +16,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalContext
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.s7rd.launcher.Actions
@@ -124,6 +125,7 @@ fun LauncherRoot(vm: LauncherViewModel, homePressed: Flow<Unit>) {
     MaterialTheme(colorScheme = s7rdColors()) {
         Box(Modifier.fillMaxSize()) {
             HorizontalPager(state = pager, modifier = Modifier.fillMaxSize(), beyondViewportPageCount = 1) { page ->
+              androidx.compose.foundation.layout.Box(Modifier.pageEffect(pager, page, if (settings.isLite(ctx)) com.s7rd.launcher.PageEffect.Flat else settings.pageEffect)) {
                 if (settings.showFeed && page == 0) {
                     FeedPage(vm = vm, visible = pager.currentPage == 0, onLaunch = launch, onOpenSettings = { settingsOpen = true }, onOpenLink = { linkOpen = true }, onTool = openTool)
                 } else {
@@ -135,6 +137,7 @@ fun LauncherRoot(vm: LauncherViewModel, homePressed: Flow<Unit>) {
                         onTool = openTool,
                     )
                 }
+              }
             }
             AnimatedVisibility(
                 visible = drawerOpen,
@@ -189,3 +192,29 @@ fun LauncherRoot(vm: LauncherViewModel, homePressed: Flow<Unit>) {
     }
     }
 }
+
+
+/** Launcher-style page swipe effects, driven by how far each page is from the centre. */
+private fun Modifier.pageEffect(pager: androidx.compose.foundation.pager.PagerState, page: Int, fx: com.s7rd.launcher.PageEffect): Modifier =
+    if (fx == com.s7rd.launcher.PageEffect.Flat) this else this.graphicsLayer {
+        val off = ((pager.currentPage - page) + pager.currentPageOffsetFraction).coerceIn(-1f, 1f)
+        val a = kotlin.math.abs(off)
+        when (fx) {
+            com.s7rd.launcher.PageEffect.Cube -> {
+                cameraDistance = 14f * density
+                transformOrigin = androidx.compose.ui.graphics.TransformOrigin(if (off < 0) 0f else 1f, 0.5f)
+                rotationY = -off * 70f
+            }
+            com.s7rd.launcher.PageEffect.Depth -> {
+                val sc = 1f - 0.18f * a; scaleX = sc; scaleY = sc; alpha = 1f - 0.5f * a
+            }
+            com.s7rd.launcher.PageEffect.Zoom -> {
+                val sc = 1f + 0.25f * a; scaleX = sc; scaleY = sc; alpha = 1f - a
+            }
+            com.s7rd.launcher.PageEffect.Fade -> { alpha = 1f - a; translationX = off * size.width }
+            com.s7rd.launcher.PageEffect.Flip -> {
+                cameraDistance = 14f * density; rotationY = off * 180f; alpha = if (a > 0.5f) 0f else 1f; translationX = off * size.width
+            }
+            else -> Unit
+        }
+    }
