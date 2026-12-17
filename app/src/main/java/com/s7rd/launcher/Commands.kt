@@ -120,7 +120,7 @@ object Commands {
             is Command.Accent -> host.vm.updateSettings { it.copy(accent = c.a) }
             is Command.Skin -> host.vm.updateSettings { it.withSkin(c.k) }
             Command.NextWallpaper -> WallpaperChanger.nextAsync(ctx)
-            Command.SpeedUp -> host.tool("feed")
+            Command.SpeedUp -> host.tool("care")
             is Command.Calc -> {
                 ctx.getSystemService(android.content.ClipboardManager::class.java)
                     .setPrimaryClip(android.content.ClipData.newPlainText("Result", fmtNum(c.value)))

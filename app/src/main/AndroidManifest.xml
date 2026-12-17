@@ -18,11 +18,20 @@
     <uses-permission android:name="android.permission.CHANGE_WIFI_MULTICAST_STATE" />
     <!-- Lets the S7R-d terminal send commands to the user's own Termux app (user must allow it). -->
     <uses-permission android:name="com.termux.permission.RUN_COMMAND" />
+    <!-- Phone hub: only S7R-d apps signed with the same key may talk to each other. -->
+    <permission android:name="com.s7rd.permission.HUB" android:protectionLevel="signature" />
+    <uses-permission android:name="com.s7rd.permission.HUB" />
+    <!-- Optional, asked only when the user turns on "Photos on PC". -->
+    <uses-permission android:name="android.permission.READ_EXTERNAL_STORAGE" android:maxSdkVersion="32" />
+    <uses-permission android:name="android.permission.READ_MEDIA_IMAGES" />
+    <!-- Optional, granted by the user in phone settings for the PC's Do Not Disturb button. -->
+    <uses-permission android:name="android.permission.ACCESS_NOTIFICATION_POLICY" />
 
     <uses-feature android:name="android.software.live_wallpaper" android:required="false" />
 
     <queries>
         <package android:name="com.termux" />
+        <package android:name="com.s7rd.link" />
         <intent>
             <action android:name="android.intent.action.SENDTO" />
             <data android:scheme="smsto" />
@@ -94,5 +103,8 @@
             </intent-filter>
         </service>
 
+        <receiver android:name=".HubReceiver" android:exported="true" android:permission="com.s7rd.permission.HUB">
+            <intent-filter><action android:name="com.s7rd.HUB_EVENT" /></intent-filter>
+        </receiver>
     </application>
 </manifest>

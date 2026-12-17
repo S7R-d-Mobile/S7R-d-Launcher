@@ -68,4 +68,6 @@ class ScreenshotTest {
     @Test fun widgetPicker() { vm(); shot("widget_picker") { com.s7rd.launcher.ui.WidgetPicker {} } }
     @Test fun feedWidgets() { val v = vm(); Widgets.init(ApplicationProvider.getApplicationContext()); shot("feed_widgets") { FeedPage(v, true, {}, {}, {}) } }
     @Test fun arrange() { val v = vm(); val apps = (1..12).map { i -> v.apps.value.getOrNull(i) }.filterNotNull(); shot("move_icons") { com.s7rd.launcher.ui.ArrangeGrid(v, v.home.value, v.settings.value, 4, {}) } }
+    @Test fun care() { vm(); shot("device_care") { com.s7rd.launcher.ui.CareScreen {} } }
+    @Test fun linkHub() { val v = vm(); shot("link_hub") { LinkScreen(v) {} } }
 }

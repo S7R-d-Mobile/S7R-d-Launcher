@@ -67,7 +67,11 @@ The keystore and this file are **never** committed (see `.gitignore`). Keep the 
 | `app/src/main/assets/wallpapers/` | Bundled wallpapers |
 | `app/src/test/…/ScreenshotTest.kt` | Screenshot tests (Roborazzi + Robolectric) |
 
+## S7R-d Link add-on
+`link/` builds a second, small app (`com.s7rd.link`). It holds the sensitive permissions (notification access, SMS, calls) so the launcher never needs them and stays installable with Play Protect on. Every feature is off until the user switches it on. It talks only to the S7R-d launcher on the same phone, through broadcasts protected by a signature permission (`com.s7rd.permission.HUB`), so both apps must be signed with the same key. Build it with `./gradlew :link:assembleRelease`.
+
 ## Versions
+- **2.1:** Phone on PC (status, photos, files both ways, dial, Do Not Disturb), optional **S7R-d Link** add-on app (`link/` module) for notifications with reply, music controls, SMS and calls on the PC; animated Device Care screen (health score, gauges, Full care / Speed up / Clean / Cool down, more tools).
 - **2.0.1:** app lock never locks you out: falls back to the phone screen lock when no fingerprint is set up, "Forgot PIN" recovery, lock-again timer, choose apps to lock from settings.
 - **2.0:** widgets (add any app's widgets or S7R-d widgets to home and feed, resize, reorder), move icons by dragging up/down/left/right, animated search results, 8 new S7R-d brand wallpapers, 6 premium ringtones (Trance Rush, Tears, Rage Core, Soul Bloom, Night Drive, Royal Call).
 - **1.9:** App lock with fingerprint, face, number PIN or letters password (S7R-d lock screen, optional settings lock); icon size 32–96 with presets and name size; hide top or navigation bar, dark bar icons, shortcuts to phone bar settings.

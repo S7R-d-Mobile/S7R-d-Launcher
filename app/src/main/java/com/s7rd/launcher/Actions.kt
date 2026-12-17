@@ -20,6 +20,8 @@ val BUNDLED_WALLPAPERS = listOf("Hero", "Aurora", "Bolt", "GridHorizon", "NeonBe
     "S7Rd_HeroGlow", "S7Rd_Monogram", "S7Rd_Carbon", "S7Rd_GoldEdition", "S7Rd_GlassCard", "S7Rd_Badge", "S7Rd_AmoledMark", "S7Rd_Velocity")
 
 object Actions {
+    fun canHandle(ctx: Context, intent: Intent) = intent.resolveActivity(ctx.packageManager) != null
+
     fun start(ctx: Context, intent: Intent): Boolean =
         runCatching { ctx.startActivity(intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)); true }
             .getOrElse { false }

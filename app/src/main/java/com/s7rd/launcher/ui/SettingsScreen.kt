@@ -654,7 +654,7 @@ fun SettingsScreen(vm: LauncherViewModel, onClose: () -> Unit, onOpenLink: () ->
         item {
             Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
                 Wordmark(size = 18)
-                Text("BUILT DIFFERENT · v2.0", color = Purple, fontSize = 10.sp, letterSpacing = 4.sp, fontWeight = FontWeight.Black)
+                Text("BUILT DIFFERENT · v2.1", color = Purple, fontSize = 10.sp, letterSpacing = 4.sp, fontWeight = FontWeight.Black)
             }
         }
     }

@@ -177,6 +177,7 @@ fun LauncherRoot(vm: LauncherViewModel, homePressed: Flow<Unit>) {
                     "messages" -> MessagePad(msgTo, onClose = { tool = null; msgTo = "" })
                     "chats" -> ChatsScreen(vm, onClose = { tool = null })
                     "widgets" -> WidgetPicker(onClose = { tool = null })
+                    "care" -> CareScreen(onClose = { tool = null })
                     "qr" -> QrScreen(onClose = { tool = null }, onOpenLink = { tool = null; linkOpen = true })
                 }
             }

@@ -20,6 +20,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import okhttp3.*
+import okhttp3.HttpUrl.Companion.toHttpUrl
 import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.RequestBody.Companion.toRequestBody
 import org.json.JSONArray
@@ -226,6 +227,7 @@ object PcLink {
                 _status.value = LinkStatus.Connected
                 val b = DeviceCare.battery(app)
                 ws.send(JSONObject().put("t", "hello").put("device", deviceName).put("battery", b.percent).put("charging", b.charging).toString())
+                Hub.onConnected(app)
             }
             override fun onMessage(ws: WebSocket, text: String) = handle(ws, text)
             override fun onClosed(ws: WebSocket, code: Int, reason: String) { if (ws == socket) scheduleReconnect() }
@@ -277,7 +279,43 @@ object PcLink {
                 toast("Copied from PC")
             }
             "toast" -> main.post { toast(listOf(j.optString("title"), j.optString("text")).filter { it.isNotBlank() }.joinToString(": ")) }
+            else -> Hub.handle(app, j, text)
         }
+    }
+
+    fun io(block: suspend () -> Unit) { scope.launch { runCatching { block() } } }
+    fun notifyUser(msg: String) = main.post { toast(msg) }
+
+    /** POST /upload with dest=photos|files. Streams the file so large files don't need RAM. */
+    fun uploadTo(uri: Uri, dest: String, name: String): Boolean {
+        val tok = token ?: return false
+        val ip = lastIp ?: return false
+        return runCatching {
+            val type = app.contentResolver.getType(uri) ?: "application/octet-stream"
+            val body = object : RequestBody() {
+                override fun contentType() = type.toMediaType()
+                override fun writeTo(sink: okio.BufferedSink) { app.contentResolver.openInputStream(uri)!!.use { sink.outputStream().let { o -> it.copyTo(o) } } }
+            }
+            val url = HttpUrl.Builder().scheme("http").host(ip).port(port).addPathSegment("upload")
+                .addQueryParameter("id", deviceId).addQueryParameter("token", tok)
+                .addQueryParameter("dest", dest).addQueryParameter("name", name).build()
+            http.newBuilder().writeTimeout(10, TimeUnit.MINUTES).build().newCall(Request.Builder().url(url).post(body).build()).execute().use { it.isSuccessful }
+        }.getOrDefault(false)
+    }
+
+    /** GET a PC-relative url (e.g. /file/abc) with our credentials and hand the stream to [save]. */
+    fun download(url: String, save: (java.io.InputStream) -> Unit): Boolean {
+        val tok = token ?: return false
+        val ip = lastIp ?: return false
+        return runCatching {
+            val base = if (url.startsWith("http")) url.toHttpUrl() else "http://$ip:$port${if (url.startsWith("/")) url else "/$url"}".toHttpUrl()
+            if (base.host != ip) return false  // only ever download from the paired PC
+            val full = base.newBuilder().addQueryParameter("id", deviceId).addQueryParameter("token", tok).build()
+            http.newBuilder().readTimeout(10, TimeUnit.MINUTES).build().newCall(Request.Builder().url(full).build()).execute().use { r ->
+                if (!r.isSuccessful) return false
+                save(r.body!!.byteStream()); true
+            }
+        }.getOrDefault(false)
     }
 
     fun send(j: JSONObject): Boolean = socket?.takeIf { _status.value == LinkStatus.Connected }?.send(j.toString()) == true

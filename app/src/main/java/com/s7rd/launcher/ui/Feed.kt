@@ -272,8 +272,9 @@ fun FeedPage(vm: LauncherViewModel, visible: Boolean, onLaunch: (AppEntry) -> Un
                         }
                     }) { Text("Clean up") }
                 }
-                TextButton(onClick = { if (!Actions.start(ctx, Actions.deepClean())) Actions.startOrToast(ctx, Actions.storageSettings()) }) {
-                    Text("Deep clean (phone storage cleaner)")
+                Row {
+                    TextButton(onClick = { onTool("care") }) { Text("✦ Open Device Care") }
+                    TextButton(onClick = { if (!Actions.start(ctx, Actions.deepClean())) Actions.startOrToast(ctx, Actions.storageSettings()) }) { Text("Deep clean") }
                 }
                 careMsg?.let { Text(it, color = Color.White.copy(alpha = 0.8f), fontSize = 12.sp) }
             }

@@ -216,6 +216,7 @@ fun LinkScreen(vm: LauncherViewModel, onClose: () -> Unit) {
                 }
             }
         }
+        if (PcLink.isPaired) item { PhoneHubCard(status == LinkStatus.Connected) }
         busy?.let { item { Row(verticalAlignment = Alignment.CenterVertically) { CircularProgressIndicator(Modifier.size(18.dp), strokeWidth = 2.dp); Spacer(Modifier.width(10.dp)); Text(it, color = Color.White) } } }
         error?.let { item { Text(it, color = Color(0xFFFCA5A5), fontSize = 13.sp) } }
     }
@@ -234,5 +235,58 @@ fun RingOverlay() {
             Spacer(Modifier.height(24.dp))
             Button(onClick = { PcLink.stopRing() }, modifier = Modifier.height(56.dp)) { Text("Found it", fontSize = 18.sp) }
         }
+    }
+}
+
+
+/** Phone hub (PC link v2): each feature is opt-in, with the permission asked only when the user turns it on. */
+@Composable
+private fun PhoneHubCard(connected: Boolean) {
+    val ctx = LocalContext.current
+    val scope = rememberCoroutineScope()
+    var tick by remember { mutableIntStateOf(0) }
+    val lifecycle = androidx.lifecycle.compose.LocalLifecycleOwner.current
+    DisposableEffect(lifecycle) {
+        val obs = androidx.lifecycle.LifecycleEventObserver { _, e -> if (e == androidx.lifecycle.Lifecycle.Event.ON_RESUME) tick++ }
+        lifecycle.lifecycle.addObserver(obs); onDispose { lifecycle.lifecycle.removeObserver(obs) }
+    }
+    val photos = remember(tick) { com.s7rd.launcher.Hub.photosAllowed(ctx) }
+    val dnd = remember(tick) { com.s7rd.launcher.Hub.dndAllowed(ctx) }
+    val companion = remember(tick) { com.s7rd.launcher.Hub.companionInstalled(ctx) }
+    val askPhotos = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { tick++ }
+    val pickFile = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+        if (uri != null) scope.launch {
+            Actions.toast(ctx, "Sending to PC…")
+            Actions.toast(ctx, if (com.s7rd.launcher.Hub.sendFile(ctx, uri)) "Sent to PC (Downloads › S7R-d Phone)" else "Couldn't send the file")
+        }
+    }
+    S7rdCard("Phone on your PC") {
+        Text("Choose what your PC may see. Nothing is shared until you turn it on, and it only goes to your paired PC on this Wi-Fi.",
+            color = Color.White.copy(alpha = 0.7f), fontSize = 12.sp)
+        Spacer(Modifier.height(6.dp))
+        HubRow("🔋 Battery, network & signal", "Always on while linked", true, null)
+        HubRow("🖼 Photos", "PC can show your recent photos and copy them", photos) { askPhotos.launch(com.s7rd.launcher.Hub.photoPermission()) }
+        HubRow("🌙 Do Not Disturb from PC", "PC can turn Do Not Disturb on or off", dnd) {
+            runCatching { ctx.startActivity(android.content.Intent(android.provider.Settings.ACTION_NOTIFICATION_POLICY_ACCESS_SETTINGS)) }
+        }
+        HubRow("💬 Notifications, SMS & calls", if (companion) "Handled by the S7R-d Link app. Open it to choose." else "Needs the free S7R-d Link add-on app", companion) {
+            if (companion) runCatching { ctx.startActivity(ctx.packageManager.getLaunchIntentForPackage(com.s7rd.launcher.Hub.COMPANION)!!) }
+            else Actions.toast(ctx, "Install S7R-d-Link.apk (sent with this update), then come back here")
+        }
+        Spacer(Modifier.height(6.dp))
+        OutlinedButton(enabled = connected, onClick = { pickFile.launch(arrayOf("*/*")) }) { Text("📤 Send a file to PC") }
+        Text("Files sent from the PC are saved in Downloads › S7R-d.", color = Color.White.copy(alpha = 0.5f), fontSize = 11.sp)
+    }
+}
+
+@Composable
+private fun HubRow(title: String, sub: String, on: Boolean, onEnable: (() -> Unit)?) {
+    Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp)) {
+        Column(Modifier.weight(1f)) {
+            Text(title, color = Color.White, fontSize = 14.sp)
+            Text(sub, color = Color.White.copy(alpha = 0.55f), fontSize = 11.sp)
+        }
+        if (on) Text("ON", color = PurpleLight, fontSize = 12.sp, fontWeight = androidx.compose.ui.text.font.FontWeight.Bold, modifier = Modifier.padding(start = 8.dp))
+        else if (onEnable != null) TextButton(onClick = onEnable) { Text("Turn on") }
     }
 }
