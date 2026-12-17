@@ -68,7 +68,7 @@ The keystore and this file are **never** committed (see `.gitignore`). Keep the 
 | `app/src/test/…/ScreenshotTest.kt` | Screenshot tests (Roborazzi + Robolectric) |
 
 ## S7R-d Link add-on
-`link/` builds a second, small app (`com.s7rd.link`). It holds the sensitive permissions (notification access, SMS, calls) so the launcher never needs them and stays installable with Play Protect on. Every feature is off until the user switches it on. It talks only to the S7R-d launcher on the same phone, through broadcasts protected by a signature permission (`com.s7rd.permission.HUB`), so both apps must be signed with the same key. Build it with `./gradlew :link:assembleRelease`.
+`link/` builds a second, small app (`com.s7rd.link`). It holds the sensitive permissions (notification access, SMS, calls) so the launcher never needs them and stays installable with Play Protect on. Every feature is off until the user switches it on. It talks only to the S7R-d launcher on the same phone, through broadcasts protected by a signature permission (`com.s7rd.permission.HUB`), so both apps must be signed with the same key. Build it with `./gradlew :link:assembleNotifsRelease` (notifications + music only, no SMS/call permissions) or `:link:assembleFullRelease` (everything).
 
 ## Versions
 - **2.1:** Phone on PC (status, photos, files both ways, dial, Do Not Disturb), optional **S7R-d Link** add-on app (`link/` module) for notifications with reply, music controls, SMS and calls on the PC; animated Device Care screen (health score, gauges, Full care / Speed up / Clean / Cool down, more tools).

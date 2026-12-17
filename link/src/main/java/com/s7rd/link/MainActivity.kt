@@ -52,7 +52,7 @@ class MainActivity : Activity() {
         col.addView(text("Everything is off until you turn it on. Data goes only to the S7R-d launcher on this phone, which sends it to the PC you paired on your own Wi-Fi. Nothing goes to the internet.",
             13f, Color.argb(190, 255, 255, 255)))
         if (!launcherInstalled()) col.addView(card().apply { addView(text("Install the S7R-d launcher and pair it with your PC first (S7R-d › Link to PC).", 13f, Color.parseColor("#FCA5A5"))) })
-        features.forEach { f -> col.addView(featureCard(f)) }
+        features.filter { BuildConfig.PHONE || it.key == "notifs" }.forEach { f -> col.addView(featureCard(f)) }
         col.addView(text("S7R-d · Built Different", 11f, Color.argb(110, 255, 255, 255)).apply { gravity = Gravity.CENTER; setPadding(0, dp(24), 0, 0) })
     }
 
