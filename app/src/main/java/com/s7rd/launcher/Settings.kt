@@ -1,0 +1,196 @@
+package com.s7rd.launcher
+
+import android.content.SharedPreferences
+
+enum class IconShape(val label: String) { Circle("Circle"), Squircle("Squircle"), Rounded("Rounded"), Square("Square"), Teardrop("Teardrop") }
+enum class ClockStyle(val label: String) { Hud("S7R-d HUD"), Glow("Glow"), Analog("Analog"), Stacked("Stacked"), Minimal("Minimal") }
+enum class IconPack(val label: String) { S7rd("S7R-d 3D + auto"), System("Original"), Mono("Mono themed"), External("Installed icon pack") }
+
+/** Accent colours. hue = degrees to rotate the purple S7R-d icon art; null = greyscale. */
+enum class AccentColor(val label: String, val argb: Long, val hue: Float?) {
+    Purple("Purple", 0xFFA855F7, 0f), Blue("Blue", 0xFF3B82F6, -54f), Cyan("Cyan", 0xFF06B6D4, -82f),
+    Green("Green", 0xFF22C55E, -129f), Gold("Gold", 0xFFEAB308, 134f), Orange("Orange", 0xFFF97316, 114f),
+    Red("Red", 0xFFEF4444, 89f), Pink("Pink", 0xFFEC4899, 59f), Silver("Silver", 0xFFCBD5E1, null),
+}
+
+fun AccentColor.hex() = "#%06x".format(argb and 0xFFFFFF)
+
+/** Closest accent preset to a colour like "#a46bff" sent by the PC app. */
+fun nearestAccent(hex: String): AccentColor? = runCatching {
+    val c = android.graphics.Color.parseColor(hex)
+    val hsv = FloatArray(3).also { android.graphics.Color.colorToHSV(c, it) }
+    if (hsv[1] < 0.2f) return AccentColor.Silver
+    AccentColor.entries.filter { it.hue != null }.minBy { a ->
+        val h = FloatArray(3).also { android.graphics.Color.colorToHSV(a.argb.toInt(), it) }[0]
+        val d = kotlin.math.abs(h - hsv[0]); minOf(d, 360 - d)
+    }
+}.getOrNull()
+
+enum class BarStyle(val label: String) { Glow("Accent glow"), Pattern("Grid pattern"), Solid("Solid dark"), Clear("See-through") }
+enum class DrawerStyle(val label: String) { Grid("Grid"), List("List") }
+enum class DrawerSort(val label: String) { Name("A–Z"), MostUsed("Most used") }
+enum class DockStyle(val label: String) { Glass("Glass"), Accent("Accent"), Floating("Floating"), Line("Minimal line") }
+enum class GestureAction(val label: String) {
+    Voice("Voice command"), Chats("Chats inbox"),
+    Drawer("App drawer"), Search("Search"), Notifications("Notifications"), QuickSettings("Quick settings"),
+    NextWallpaper("Next wallpaper"), Phone("Phone pad"), Message("New message"), Qr("QR scanner"),
+    Torch("Torch on/off"), Settings("Launcher settings"), Feed("Feed page"), Nothing("Nothing")
+}
+
+enum class Skin(val label: String, val blurb: String) {
+    S7rd("S7R-d", "HUD home, 3D icons, glow"),
+    Glass("iPhone-style", "Widgets on top, app grid, frosted dock"),
+    Pure("Android-style", "At-a-glance, round icons, search bar"),
+    Desk("Windows 11-style", "Desktop icons, taskbar and start menu"),
+    Term("Linux terminal", "Hacker-style terminal: green on black, type commands"),
+}
+enum class LockMethod(val label: String) { Biometric("Fingerprint / face"), Pin("Number PIN"), Password("Letters password") }
+enum class LiteMode(val label: String) { Auto("Auto"), On("On"), Off("Off") }
+
+enum class SwipeDown(val label: String) { Notifications("Notifications"), QuickSettings("Quick settings"), Search("App search"), Nothing("Nothing") }
+
+data class Settings(
+    val iconShape: IconShape = IconShape.Squircle,
+    val iconPack: IconPack = IconPack.S7rd,
+    val accent: AccentColor = AccentColor.Purple,
+    val iconSize: Int = 54,
+    val gridColumns: Int = 4,
+    val showLabels: Boolean = true,
+    val showFeed: Boolean = true,
+    val doubleTapLock: Boolean = true,
+    val swipeDown: SwipeDown = SwipeDown.Notifications,
+    val showClockSeconds: Boolean = false,
+    val clockStyle: ClockStyle = ClockStyle.Hud,
+    val haptics: Boolean = true,
+    val badges: Boolean = true,
+    val syncPcTheme: Boolean = true,
+    val barStyle: BarStyle = BarStyle.Glow,
+    val drawerStyle: DrawerStyle = DrawerStyle.Grid,
+    val drawerSort: DrawerSort = DrawerSort.Name,
+    val dockStyle: DockStyle = DockStyle.Glass,
+    val dockCount: Int = 5,
+    val dockLabels: Boolean = false,
+    val externalPack: String? = null,
+    val wallpaperScroll: Boolean = true,
+    val showWeather: Boolean = true,
+    val gDoubleTap: GestureAction = GestureAction.Search,
+    val gSwipeUp: GestureAction = GestureAction.Drawer,
+    val gSwipeDown: GestureAction = GestureAction.Notifications,
+    val gPinch: GestureAction = GestureAction.Settings,
+    val gTwoFingerDown: GestureAction = GestureAction.QuickSettings,
+    val skin: Skin = Skin.S7rd,
+    val liteMode: LiteMode = LiteMode.Auto,
+    val lockMethod: LockMethod = LockMethod.Biometric,
+    val lockBio: Boolean = true,
+    val lockSettings: Boolean = false,
+    val relockSec: Int = 30,
+    val hideStatusBar: Boolean = false,
+    val hideNavBar: Boolean = false,
+    val darkBarIcons: Boolean = false,
+    val labelSize: Int = 12,
+) {
+    fun save(p: SharedPreferences) = p.edit()
+        .putString("iconShape", iconShape.name).putString("iconPack", iconPack.name).putString("accent", accent.name)
+        .putInt("iconSize", iconSize).putInt("gridColumns", gridColumns)
+        .putBoolean("showLabels", showLabels).putBoolean("showFeed", showFeed)
+        .putBoolean("doubleTapLock", doubleTapLock).putString("swipeDown", swipeDown.name)
+        .putBoolean("showClockSeconds", showClockSeconds)
+        .putString("clockStyle", clockStyle.name).putBoolean("haptics", haptics).putBoolean("badges", badges).putBoolean("syncPcTheme", syncPcTheme)
+        .putString("barStyle", barStyle.name).putString("drawerStyle", drawerStyle.name)
+        .putString("drawerSort", drawerSort.name).putString("dockStyle", dockStyle.name).putInt("dockCount", dockCount)
+        .putBoolean("dockLabels", dockLabels).putString("externalPack", externalPack).putBoolean("wallpaperScroll", wallpaperScroll)
+        .putBoolean("showWeather", showWeather).putString("gDoubleTap", gDoubleTap.name).putString("gSwipeUp", gSwipeUp.name)
+        .putString("gSwipeDown", gSwipeDown.name).putString("gPinch", gPinch.name).putString("gTwoFingerDown", gTwoFingerDown.name)
+        .putString("skin", skin.name).putString("liteMode", liteMode.name)
+        .putString("lockMethod", lockMethod.name).putBoolean("lockBio", lockBio).putBoolean("lockSettings", lockSettings).putInt("relockSec", relockSec)
+        .putBoolean("hideStatusBar", hideStatusBar).putBoolean("hideNavBar", hideNavBar).putBoolean("darkBarIcons", darkBarIcons)
+        .putInt("labelSize", labelSize).apply()
+
+    companion object {
+        private fun ga(p: SharedPreferences, k: String, d: GestureAction) =
+            runCatching { GestureAction.valueOf(p.getString(k, null)!!) }.getOrDefault(d)
+
+        fun load(p: SharedPreferences) = Settings().let { d ->
+            Settings(
+                iconShape = runCatching { IconShape.valueOf(p.getString("iconShape", null)!!) }.getOrDefault(d.iconShape),
+                iconPack = runCatching { IconPack.valueOf(p.getString("iconPack", null)!!) }.getOrDefault(d.iconPack),
+                accent = runCatching { AccentColor.valueOf(p.getString("accent", null)!!) }.getOrDefault(d.accent),
+                iconSize = p.getInt("iconSize", d.iconSize),
+                gridColumns = p.getInt("gridColumns", d.gridColumns),
+                showLabels = p.getBoolean("showLabels", d.showLabels),
+                showFeed = p.getBoolean("showFeed", d.showFeed),
+                doubleTapLock = p.getBoolean("doubleTapLock", d.doubleTapLock),
+                swipeDown = runCatching { SwipeDown.valueOf(p.getString("swipeDown", null)!!) }.getOrDefault(d.swipeDown),
+                showClockSeconds = p.getBoolean("showClockSeconds", d.showClockSeconds),
+                clockStyle = runCatching { ClockStyle.valueOf(p.getString("clockStyle", null)!!) }.getOrDefault(d.clockStyle),
+                haptics = p.getBoolean("haptics", d.haptics),
+                badges = p.getBoolean("badges", d.badges),
+                syncPcTheme = p.getBoolean("syncPcTheme", d.syncPcTheme),
+                barStyle = runCatching { BarStyle.valueOf(p.getString("barStyle", null)!!) }.getOrDefault(d.barStyle),
+                drawerStyle = runCatching { DrawerStyle.valueOf(p.getString("drawerStyle", null)!!) }.getOrDefault(d.drawerStyle),
+                drawerSort = runCatching { DrawerSort.valueOf(p.getString("drawerSort", null)!!) }.getOrDefault(d.drawerSort),
+                dockStyle = runCatching { DockStyle.valueOf(p.getString("dockStyle", null)!!) }.getOrDefault(d.dockStyle),
+                dockCount = p.getInt("dockCount", d.dockCount),
+                dockLabels = p.getBoolean("dockLabels", d.dockLabels),
+                externalPack = p.getString("externalPack", null),
+                wallpaperScroll = p.getBoolean("wallpaperScroll", d.wallpaperScroll),
+                showWeather = p.getBoolean("showWeather", d.showWeather),
+                gDoubleTap = ga(p, "gDoubleTap", d.gDoubleTap), gSwipeUp = ga(p, "gSwipeUp", d.gSwipeUp),
+                gSwipeDown = ga(p, "gSwipeDown", d.gSwipeDown), gPinch = ga(p, "gPinch", d.gPinch),
+                gTwoFingerDown = ga(p, "gTwoFingerDown", d.gTwoFingerDown),
+                skin = runCatching { Skin.valueOf(p.getString("skin", null)!!) }.getOrDefault(d.skin),
+                liteMode = runCatching { LiteMode.valueOf(p.getString("liteMode", null)!!) }.getOrDefault(d.liteMode),
+                lockMethod = runCatching { LockMethod.valueOf(p.getString("lockMethod", null)!!) }.getOrDefault(d.lockMethod),
+                lockBio = p.getBoolean("lockBio", d.lockBio),
+                lockSettings = p.getBoolean("lockSettings", d.lockSettings),
+                relockSec = p.getInt("relockSec", d.relockSec),
+                hideStatusBar = p.getBoolean("hideStatusBar", d.hideStatusBar),
+                hideNavBar = p.getBoolean("hideNavBar", d.hideNavBar),
+                darkBarIcons = p.getBoolean("darkBarIcons", d.darkBarIcons),
+                labelSize = p.getInt("labelSize", d.labelSize),
+            )
+        }
+    }
+}
+
+data class Todo(val done: Boolean, val text: String)
+data class LinkedAccount(val type: String, val name: String) {
+    val provider: String get() = when {
+        "google" in type -> "Google"
+        listOf("microsoft", "outlook", "azure", "office").any { it in type } -> "Microsoft"
+        else -> type.substringAfterLast('.').replaceFirstChar { it.uppercase() }
+    }
+}
+
+data class Folder(val id: String, val name: String, val keys: List<String>)
+
+/** One-tap themes: a matched set of colour, icons, clock, bars, dock and wallpaper. */
+data class ThemePreset(val name: String, val wallpaper: String?, val apply: (Settings) -> Settings)
+
+val THEMES = listOf(
+    ThemePreset("S7R-d Neon", "Hero") { it.copy(accent = AccentColor.Purple, iconPack = IconPack.S7rd, iconShape = IconShape.Squircle, clockStyle = ClockStyle.Hud, barStyle = BarStyle.Glow, dockStyle = DockStyle.Glass) },
+    ThemePreset("Aurora", "Aurora") { it.copy(accent = AccentColor.Pink, iconPack = IconPack.S7rd, iconShape = IconShape.Circle, clockStyle = ClockStyle.Glow, barStyle = BarStyle.Glow, dockStyle = DockStyle.Floating) },
+    ThemePreset("Midnight Grid", "GridHorizon") { it.copy(accent = AccentColor.Blue, iconPack = IconPack.S7rd, iconShape = IconShape.Rounded, clockStyle = ClockStyle.Stacked, barStyle = BarStyle.Pattern, dockStyle = DockStyle.Line) },
+    ThemePreset("Emerald", "NeonBeams") { it.copy(accent = AccentColor.Green, iconPack = IconPack.S7rd, iconShape = IconShape.Teardrop, clockStyle = ClockStyle.Analog, barStyle = BarStyle.Solid, dockStyle = DockStyle.Accent) },
+    ThemePreset("Stealth", "Bolt") { it.copy(accent = AccentColor.Silver, iconPack = IconPack.Mono, iconShape = IconShape.Square, clockStyle = ClockStyle.Minimal, barStyle = BarStyle.Solid, dockStyle = DockStyle.Line) },
+    ThemePreset("Gold Rush", "Bolt") { it.copy(accent = AccentColor.Gold, iconPack = IconPack.S7rd, iconShape = IconShape.Squircle, clockStyle = ClockStyle.Glow, barStyle = BarStyle.Glow, dockStyle = DockStyle.Glass) },
+)
+
+/** Switching look mode also sets matching icons, clock, bars and dock. Everything stays adjustable after. */
+fun Settings.withSkin(k: Skin): Settings = when (k) {
+    Skin.S7rd -> copy(skin = k, iconPack = IconPack.S7rd, iconShape = IconShape.Squircle, clockStyle = ClockStyle.Hud, barStyle = BarStyle.Glow, dockStyle = DockStyle.Glass, drawerStyle = DrawerStyle.Grid, showLabels = true)
+    Skin.Glass -> copy(skin = k, iconPack = IconPack.System, iconShape = IconShape.Squircle, clockStyle = ClockStyle.Minimal, barStyle = BarStyle.Clear, dockStyle = DockStyle.Glass, dockLabels = false, showLabels = true, gSwipeDown = GestureAction.Search, dockCount = 4)
+    Skin.Pure -> copy(skin = k, iconPack = IconPack.System, iconShape = IconShape.Circle, clockStyle = ClockStyle.Minimal, barStyle = BarStyle.Clear, dockStyle = DockStyle.Floating, dockLabels = false, showLabels = true, dockCount = 5)
+    Skin.Desk -> copy(skin = k, iconPack = IconPack.System, iconShape = IconShape.Rounded, barStyle = BarStyle.Solid, showLabels = true)
+    Skin.Term -> copy(skin = k, iconPack = IconPack.Mono, iconShape = IconShape.Rounded, barStyle = BarStyle.Solid, accent = AccentColor.Green, showLabels = true)
+}
+
+/** Lite mode: fewer animations and lighter icon memory for slow or low-RAM phones. */
+fun Settings.isLite(ctx: android.content.Context): Boolean = when (liteMode) {
+    LiteMode.On -> true; LiteMode.Off -> false
+    LiteMode.Auto -> {
+        val am = ctx.getSystemService(android.app.ActivityManager::class.java)
+        val mi = android.app.ActivityManager.MemoryInfo().also { am.getMemoryInfo(it) }
+        am.isLowRamDevice || mi.totalMem < 3_500L * 1024 * 1024
+    }
+}

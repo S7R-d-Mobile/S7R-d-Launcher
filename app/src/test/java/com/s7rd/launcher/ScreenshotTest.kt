@@ -1,0 +1,71 @@
+package com.s7rd.launcher
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.size
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onRoot
+import androidx.test.core.app.ApplicationProvider
+import com.github.takahirom.roborazzi.captureRoboImage
+import com.s7rd.launcher.ui.*
+import org.junit.Rule
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.Config
+import org.robolectric.annotation.GraphicsMode
+
+@RunWith(RobolectricTestRunner::class)
+@GraphicsMode(GraphicsMode.Mode.NATIVE)
+@Config(sdk = [34], qualifiers = "w411dp-h891dp-xxhdpi", application = android.app.Application::class)
+class ScreenshotTest {
+    @get:Rule val rule = createComposeRule()
+
+    private fun vm(): LauncherViewModel { PcLink.init(ApplicationProvider.getApplicationContext()); return LauncherViewModel(ApplicationProvider.getApplicationContext()) }
+
+    private fun shot(name: String, content: @androidx.compose.runtime.Composable () -> Unit) {
+        rule.mainClock.autoAdvance = false
+        rule.setContent {
+            MaterialTheme(colorScheme = s7rdColors()) {
+                Box(Modifier.fillMaxSize().background(Color(0xFF1A0E2B))) { content() }
+            }
+        }
+        rule.mainClock.advanceTimeBy(1800)
+        rule.onRoot().captureRoboImage("build/shots/$name.png")
+    }
+
+    @Test fun home() { val v = vm(); shot("home") { HomePage(v, {}, {}, {}) } }
+    @Test fun feed() { val v = vm(); shot("feed") { FeedPage(v, true, {}, {}, {}) } }
+    @Test fun drawer() { val v = vm(); shot("drawer") { AppDrawer(v, false, onLaunch = {}, onClose = {}, onOpenSettings = {}) } }
+    @Test fun settings() { val v = vm(); shot("settings") { SettingsScreen(v, {}, {}) } }
+    @Test fun link() { val v = vm(); shot("link") { LinkScreen(v) {} } }
+    @Test fun homeGreen() {
+        val v = vm(); v.updateSettings { it.copy(accent = AccentColor.Green) }
+        shot("home_green") { accentState.value = AccentColor.Green; HomePage(v, {}, {}, {}) }
+    }
+    @Test fun skinGlass() { val v = vm(); v.updateSettings { it.withSkin(Skin.Glass) }; shot("skin_iphone_style") { HomePage(v, {}, {}, {}) } }
+    @Test fun skinPure() { val v = vm(); v.updateSettings { it.withSkin(Skin.Pure) }; shot("skin_android_style") { HomePage(v, {}, {}, {}) } }
+    @Test fun skinDesk() { val v = vm(); v.updateSettings { it.withSkin(Skin.Desk) }; shot("skin_windows_style") { HomePage(v, {}, {}, {}) } }
+    @Test fun drawerCalc() { val v = vm(); shot("drawer_command") { AppDrawer(v, false, initialQuery = "alarm 6:30 am", onLaunch = {}, onClose = {}, onOpenSettings = {}) } }
+    @Test fun drawerMath() { val v = vm(); shot("drawer_math") { AppDrawer(v, false, initialQuery = "12*(3+4)/2", onLaunch = {}, onClose = {}, onOpenSettings = {}) } }
+    @Test fun skinTerm() { val v = vm(); v.updateSettings { it.withSkin(Skin.Term) }; shot("skin_linux_terminal") { HomePage(v, {}, {}, {}) } }
+    @Test fun chats() { val v = vm(); shot("chats") { com.s7rd.launcher.ui.ChatsScreen(v) {} } }
+    @Test fun lockPin() { vm(); shot("lock_pin") { com.s7rd.launcher.ui.LockScreen(AppLock.Request("WhatsApp", "k", LockMethod.Pin, true) {}) } }
+    @Test fun lockPassword() { vm(); shot("lock_password") { com.s7rd.launcher.ui.LockScreen(AppLock.Request("Gallery", "k", LockMethod.Password, false) {}) } }
+    @Test fun dialer() { vm(); shot("dialer") { DialerPad(onClose = {}, onMessage = {}) } }
+    @Test fun messages() { vm(); shot("messages") { MessagePad("03001234567", {}) } }
+    @Test fun qr() { vm(); shot("qr") { QrScreen({}, {}) } }
+    @Test fun qrMade() { vm(); shot("qr_made") { com.s7rd.launcher.ui.S7rdQr(com.s7rd.launcher.ui.encodeQr("https://wa.me/923119270763")!!, Modifier.size(androidx.compose.ui.unit.Dp(300f))) } }
+    @Test fun settingsBottom() { val v = vm(); shot("settings_more") {
+        val st = androidx.compose.foundation.lazy.rememberLazyListState(initialFirstVisibleItemIndex = 6)
+        SettingsScreen(v, {}, {})
+    } }
+    @Test @Config(qualifiers = "w891dp-h411dp-xxhdpi") fun homeLandscape() { val v = vm(); shot("home_landscape") { HomePage(v, {}, {}, {}) } }
+    @Test fun widgetPicker() { vm(); shot("widget_picker") { com.s7rd.launcher.ui.WidgetPicker {} } }
+    @Test fun feedWidgets() { val v = vm(); Widgets.init(ApplicationProvider.getApplicationContext()); shot("feed_widgets") { FeedPage(v, true, {}, {}, {}) } }
+    @Test fun arrange() { val v = vm(); val apps = (1..12).map { i -> v.apps.value.getOrNull(i) }.filterNotNull(); shot("move_icons") { com.s7rd.launcher.ui.ArrangeGrid(v, v.home.value, v.settings.value, 4, {}) } }
+}

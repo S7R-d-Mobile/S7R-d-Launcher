@@ -1,0 +1,7 @@
+<resources>
+    <string name="app_name">S7R-d Built Different</string>
+    <string name="live_wallpaper_name">S7R-d Animated 3D</string>
+    <string name="live_wallpaper_desc">The S7R-d animated 3D logo, looping.</string>
+    <string name="screensaver_name">S7R-d Screensaver</string>
+    <string name="chat_listener_name">S7R-d Chats &amp; badges</string>
+</resources>

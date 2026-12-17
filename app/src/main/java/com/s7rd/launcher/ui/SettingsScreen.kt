@@ -1,0 +1,771 @@
+package com.s7rd.launcher.ui
+
+import com.s7rd.launcher.isLite
+
+import com.s7rd.launcher.withSkin
+
+import android.app.WallpaperManager
+import android.content.Intent
+import android.graphics.BitmapFactory
+import androidx.compose.foundation.Image
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.PlayArrow
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LifecycleEventEffect
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.s7rd.launcher.*
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.material.icons.filled.Search
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+fun SettingsScreen(vm: LauncherViewModel, onClose: () -> Unit, onOpenLink: () -> Unit) {
+    val ctx = LocalContext.current
+    val commands = LocalCommands.current
+    val scope = rememberCoroutineScope()
+    val s by vm.settings.collectAsStateWithLifecycle()
+    val accounts by vm.accounts.collectAsStateWithLifecycle()
+    val hidden by vm.hiddenApps.collectAsStateWithLifecycle()
+    val locked by vm.lockedApps.collectAsStateWithLifecycle()
+    val profiles by vm.profiles.collectAsStateWithLifecycle()
+    var profileName by remember { mutableStateOf("") }
+    val exportDoc = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/json")) { uri ->
+        if (uri != null) scope.launch {
+            val ok = withContext(Dispatchers.IO) { runCatching { ctx.contentResolver.openOutputStream(uri)!!.use { it.write(vm.exportJson().toByteArray()) } }.isSuccess }
+            Actions.toast(ctx, if (ok) "Backup saved" else "Couldn't save backup")
+        }
+    }
+    val importDoc = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+        if (uri != null) scope.launch {
+            val txt = withContext(Dispatchers.IO) { runCatching { ctx.contentResolver.openInputStream(uri)!!.use { it.readBytes().decodeToString() } }.getOrNull() }
+            Actions.toast(ctx, if (txt != null && vm.importJson(txt)) "Backup restored" else "That isn't an S7R-d backup")
+        }
+    }
+    val signIn = rememberAccountSignIn(vm)
+    var isDefault by remember { mutableStateOf(true) }
+    var canWrite by remember { mutableStateOf(Sounds.canSetDefault(ctx)) }
+    LifecycleEventEffect(Lifecycle.Event.ON_RESUME) {
+        isDefault = Actions.isDefaultHome(ctx); canWrite = Sounds.canSetDefault(ctx)
+    }
+    DisposableEffect(Unit) { onDispose { Sounds.stop() } }
+    var pickWallpaper by remember { mutableStateOf<String?>(null) }
+    val set: ((Settings) -> Settings) -> Unit = vm::updateSettings
+    // Simple settings: pick a section (or search) instead of scrolling one long list.
+    var section by rememberSaveable { mutableStateOf<String?>(null) }
+    var query by rememberSaveable { mutableStateOf("") }
+    val sections = listOf(
+        Triple("look", "🎨  Look & theme", "Look mode, themes, colours, clock, icons"),
+        Triple("home", "🏠  Home screen", "Chats, badges, dock, gestures, bars, weather, voice"),
+        Triple("wall", "🖼  Wallpapers & sounds", "Wallpapers, auto changer, ringtones, screensaver"),
+        Triple("safe", "🔒  Security & privacy", "App lock, hidden apps, accounts, privacy"),
+        Triple("more", "⚙  More", "PC link, speed (Lite mode), backup, about"),
+    )
+    val keywords = mapOf(
+        "Look mode" to "iphone android windows linux terminal kali skin style layout",
+        "Icons" to "icon pack shape size labels 3d", "Colour" to "color accent rang", "Clock" to "time widget seconds",
+        "Home & gestures" to "swipe double tap pinch grid columns", "Top bar, navigation bar & navigation" to "status bar nav buttons gesture hide immersive notch",
+        "Wallpapers" to "background live video", "Wallpaper changer" to "auto shuffle gallery photos timer",
+        "S7R-d sounds" to "ringtone ring tone notification alarm message call", "App lock" to "fingerprint face pin password passcode lock security",
+        "Performance" to "lite slow fast ram speed", "Saved setups & backup" to "profile export import restore",
+        "About & developer" to "version contact saghir", "Chats & badges" to "whatsapp telegram sms message reply notification badge unread", "Voice & commands" to "mic speak command",
+    )
+    fun show(cat: String, title: String): Boolean =
+        if (query.isNotBlank()) "$title $cat ${keywords[title].orEmpty()}".contains(query.trim(), ignoreCase = true) else section == cat
+    androidx.activity.compose.BackHandler(enabled = section != null || query.isNotEmpty()) { if (query.isNotEmpty()) query = "" else section = null }
+
+    LazyColumn(
+        Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(Color(0xFF1A0E2B), Ink))).systemBarsPadding(),
+        contentPadding = PaddingValues(16.dp),
+        verticalArrangement = Arrangement.spacedBy(14.dp),
+    ) {
+        item {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                if (section != null && query.isEmpty()) IconButton(onClick = { section = null }) { Text("‹", color = Color.White, fontSize = 30.sp) }
+                Column(Modifier.weight(1f)) {
+                    Wordmark(size = 24)
+                    Text(sections.firstOrNull { it.first == section && query.isEmpty() }?.second?.substring(3) ?: "Launcher settings", color = PurpleLight, fontSize = 14.sp)
+                }
+                IconButton(onClick = onClose) { Icon(Icons.Default.Close, "Close", tint = Color.White) }
+            }
+        }
+        item {
+            CompactSearch(query, { query = it }, "Search settings: ringtone, lock, icons…", Modifier.fillMaxWidth())
+        }
+        if (section == null && query.isEmpty()) {
+            items(sections.size) { i ->
+                val (id, title, sub) = sections[i]
+                Row(
+                    Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp))
+                        .background(Brush.horizontalGradient(listOf(Purple.copy(alpha = 0.28f), Color(0x22FFFFFF))))
+                        .border(1.dp, Purple.copy(alpha = 0.35f), RoundedCornerShape(20.dp))
+                        .clickable { section = id }.padding(horizontal = 18.dp, vertical = 18.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Column(Modifier.weight(1f)) {
+                        Text(title, color = Color.White, fontSize = 17.sp, fontWeight = FontWeight.Bold)
+                        Text(sub, color = Color.White.copy(alpha = 0.65f), fontSize = 12.sp)
+                    }
+                    Text("›", color = PurpleLight, fontSize = 26.sp)
+                }
+            }
+        }
+        if (query.isNotEmpty() && listOf("Look mode", "Themes", "Colour", "Clock", "Icons", "Home & gestures", "Dock", "Top bar, navigation bar & navigation", "Weather", "Voice & commands", "Chats & badges", "Wallpaper changer", "Wallpapers", "S7R-d sounds", "Screensaver", "App lock", "Hidden apps", "Accounts", "Privacy & safety", "Link to PC", "Performance", "Saved setups & backup", "About & developer").none { t -> show("", t) }) item {
+            Text("No setting matches \"$query\".", color = Color.White.copy(alpha = 0.6f))
+        }
+
+        if (!isDefault) item {
+            Button(onClick = { Actions.startOrToast(ctx, Actions.defaultHomeIntent(ctx)) }, modifier = Modifier.fillMaxWidth()) {
+                Text("Set S7R-d as default home app")
+            }
+        }
+
+        if (show("more", "Link to PC")) item {
+            val st by PcLink.status.collectAsStateWithLifecycle()
+            val name by PcLink.pcName.collectAsStateWithLifecycle()
+            S7rdCard("Link to PC") {
+                Text(if (name != null) "$name · ${st.name.lowercase()}" else "Pair with S7R-d Wallpapers on your PC by QR code.", color = Color.White.copy(alpha = 0.8f), fontSize = 13.sp)
+                TextButton(onClick = onOpenLink) { Text(if (name != null) "Open PC controls" else "Link a PC") }
+            }
+        }
+
+        // ---------------- Look mode
+        if (show("look", "Look mode")) item {
+            S7rdCard("Look mode") {
+                Text("Change the whole home screen layout. Your apps, dock and settings stay.", color = Color.White.copy(alpha = 0.7f), fontSize = 12.sp)
+                Spacer(Modifier.height(8.dp))
+                com.s7rd.launcher.Skin.entries.forEach { k ->
+                    val on = s.skin == k
+                    Row(
+                        Modifier.fillMaxWidth().padding(vertical = 3.dp).clip(RoundedCornerShape(14.dp))
+                            .background(if (on) Purple.copy(alpha = 0.28f) else Color(0x14FFFFFF))
+                            .border(1.dp, if (on) Purple else Color.Transparent, RoundedCornerShape(14.dp))
+                            .clickable { vm.updateSettings { it.withSkin(k) }; Actions.toast(ctx, "${k.label} look applied") }
+                            .padding(horizontal = 14.dp, vertical = 10.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Text(when (k) { com.s7rd.launcher.Skin.S7rd -> "⚡"; com.s7rd.launcher.Skin.Glass -> "▢"; com.s7rd.launcher.Skin.Pure -> "◯"; com.s7rd.launcher.Skin.Term -> ">_"; else -> "▦" }, color = PurpleLight, fontSize = 20.sp)
+                        Column(Modifier.weight(1f).padding(start = 12.dp)) {
+                            Text(k.label, color = Color.White, fontWeight = FontWeight.SemiBold)
+                            Text(k.blurb, color = Color.White.copy(alpha = 0.6f), fontSize = 12.sp)
+                        }
+                        if (on) Text("✓", color = PurpleLight, fontWeight = FontWeight.Black)
+                    }
+                }
+            }
+        }
+
+        // ---------------- Performance
+        if (show("more", "Performance")) item {
+            val auto = remember { s.copy(liteMode = com.s7rd.launcher.LiteMode.Auto).isLite(ctx) }
+            S7rdCard("Performance") {
+                Text(
+                    "Lite mode stills the animated HUD and uses smaller icons in memory, for slow or low-RAM phones. " +
+                        "Auto turns it on by itself on phones under 3.5 GB RAM" + (if (auto) " (this phone qualifies)." else "."),
+                    color = Color.White.copy(alpha = 0.7f), fontSize = 12.sp,
+                )
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    com.s7rd.launcher.LiteMode.entries.forEach { m ->
+                        FilterChip(selected = s.liteMode == m, onClick = { set { it.copy(liteMode = m) } }, label = { Text("Lite: ${m.name}") })
+                    }
+                }
+            }
+        }
+
+        // ---------------- Voice & commands
+        if (show("home", "Voice & commands")) item {
+            S7rdCard("Voice & commands") {
+                Text(
+                    "Tap 🎙 on the search bar (or set a gesture to Voice command) and say, or type in search:\n" +
+                        "• open camera · call Ali · message 0300… · whatsapp Ali\n" +
+                        "• torch on / off · wifi · bluetooth · battery · storage\n" +
+                        "• alarm 6:30 am · timer 10 min · next wallpaper\n" +
+                        "• theme aurora · colour green · iphone look · windows look\n" +
+                        "• speed up · scan qr · my pc · 12*(3+4)\n" +
+                        "Roman Urdu works too: \"camera kholo\", \"Ali ko call karo\", \"torch band\".",
+                    color = Color.White.copy(alpha = 0.75f), fontSize = 12.sp, lineHeight = 18.sp,
+                )
+                TextButton(onClick = { commands.voice() }) { Text("🎙  Try a voice command") }
+            }
+        }
+
+        // ---------------- Themes
+        if (show("look", "Themes")) item {
+            S7rdCard("Themes") {
+                Text("One tap sets colour, icons, clock, bars, dock and wallpaper together.", color = Color.White.copy(alpha = 0.7f), fontSize = 12.sp)
+                Spacer(Modifier.height(8.dp))
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    THEMES.forEach { t ->
+                        val acc = t.apply(s).accent
+                        Row(
+                            Modifier.clip(RoundedCornerShape(16.dp)).background(Color(acc.argb).copy(alpha = 0.18f))
+                                .border(1.dp, Color(acc.argb).copy(alpha = 0.6f), RoundedCornerShape(16.dp))
+                                .clickable { vm.applyTheme(t); Actions.toast(ctx, "${t.name} theme applied") }.padding(horizontal = 12.dp, vertical = 10.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            Box(Modifier.size(14.dp).clip(androidx.compose.foundation.shape.CircleShape).background(Color(acc.argb)))
+                            Spacer(Modifier.width(8.dp)); Text(t.name, color = Color.White, fontSize = 13.sp)
+                        }
+                    }
+                }
+            }
+        }
+
+        // ---------------- Wallpaper changer
+        if (show("wall", "Wallpaper changer")) item {
+            var every by remember { mutableStateOf(WallpaperChanger.every(ctx)) }
+            var target by remember { mutableStateOf(WallpaperChanger.target(ctx)) }
+            var shuffle by remember { mutableStateOf(WallpaperChanger.shuffle(ctx)) }
+            var bundled by remember { mutableStateOf(WallpaperChanger.useBundled(ctx)) }
+            var photos by remember { mutableStateOf(WallpaperChanger.photos(ctx).size) }
+            val pick = rememberLauncherForActivityResult(ActivityResultContracts.OpenMultipleDocuments()) { uris ->
+                if (uris.isNotEmpty()) { WallpaperChanger.addPhotos(ctx, uris); photos = WallpaperChanger.photos(ctx).size }
+            }
+            S7rdCard("Wallpaper changer") {
+                Text("Change every", color = Color.White, fontSize = 14.sp)
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    ChangeEvery.entries.forEach { e -> FilterChip(selected = every == e, onClick = { every = e; WallpaperChanger.set(ctx, every = e) }, label = { Text(e.label) }) }
+                }
+                Text("Apply to", color = Color.White, fontSize = 14.sp, modifier = Modifier.padding(top = 6.dp))
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    ChangeTarget.entries.forEach { t -> FilterChip(selected = target == t, onClick = { target = t; WallpaperChanger.set(ctx, target = t) }, label = { Text(t.label) }) }
+                }
+                SwitchRow("Shuffle", shuffle) { v -> shuffle = v; WallpaperChanger.set(ctx, shuffle = v) }
+                SwitchRow("Include S7R-d wallpapers", bundled) { v -> bundled = v; WallpaperChanger.set(ctx, bundled = v) }
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text("Your photos: $photos", color = Color.White, modifier = Modifier.weight(1f))
+                    TextButton(onClick = { pick.launch(arrayOf("image/*")) }) { Text("Add photos") }
+                    if (photos > 0) TextButton(onClick = { WallpaperChanger.clearPhotos(ctx); photos = 0 }) { Text("Clear") }
+                }
+                Button(onClick = { WallpaperChanger.nextAsync(ctx) { ok -> Actions.toast(ctx, if (ok) "Wallpaper changed" else "Add photos or turn on S7R-d wallpapers") } }) { Text("Next wallpaper now") }
+            }
+        }
+
+        // ---------------- Dock
+        if (show("home", "Dock")) item {
+            S7rdCard("Dock") {
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    DockStyle.entries.forEach { d -> FilterChip(selected = s.dockStyle == d, onClick = { set { it.copy(dockStyle = d) } }, label = { Text(d.label) }) }
+                }
+                Text("Apps in dock: ${s.dockCount}", color = Color.White, fontSize = 14.sp)
+                Slider(value = s.dockCount.toFloat(), onValueChange = { v -> set { it.copy(dockCount = v.toInt()) } }, valueRange = 3f..7f, steps = 3)
+                SwitchRow("Show names under dock icons", s.dockLabels) { v -> set { it.copy(dockLabels = v) } }
+            }
+        }
+
+        // ---------------- Weather
+        if (show("home", "Weather")) item {
+            val locPerm = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { ok -> if (ok) set { it.copy(showWeather = true) } }
+            S7rdCard("Weather") {
+                SwitchRow("Show weather under the clock", s.showWeather) { v -> set { it.copy(showWeather = v) } }
+                if (!Weather.hasPermission(ctx)) TextButton(onClick = { locPerm.launch(android.Manifest.permission.ACCESS_COARSE_LOCATION) }) { Text("Allow approximate location for weather") }
+                Text("From Open-Meteo, using your approximate location (rounded to about 1 km).", color = Color.White.copy(alpha = 0.6f), fontSize = 11.sp)
+            }
+        }
+
+        // ---------------- Wallpapers
+        if (show("wall", "Wallpapers")) item {
+            S7rdCard("Wallpapers") {
+                LazyRow(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    item {
+                        WallTile("Animated 3D", null, live = true) {
+                            if (!Actions.start(ctx, Actions.liveWallpaperIntent(ctx)))
+                                Actions.startOrToast(ctx, Intent(WallpaperManager.ACTION_LIVE_WALLPAPER_CHOOSER))
+                        }
+                    }
+                    items(BUNDLED_WALLPAPERS) { name ->
+                        val thumb by produceState<ImageBitmap?>(null, name) {
+                            value = withContext(Dispatchers.IO) {
+                                ctx.assets.open("wallpapers/$name.jpg").use {
+                                    BitmapFactory.decodeStream(it, null, BitmapFactory.Options().apply { inSampleSize = 8 })?.asImageBitmap()
+                                }
+                            }
+                        }
+                        WallTile(name.replace(Regex("([a-z])([A-Z])"), "$1 $2"), thumb) { pickWallpaper = name }
+                    }
+                    item {
+                        WallTile("From gallery", null) {
+                            Actions.startOrToast(ctx, Intent.createChooser(Intent(Intent.ACTION_SET_WALLPAPER), "Wallpaper"))
+                        }
+                    }
+                }
+            }
+        }
+
+        // ---------------- Colour
+        if (show("look", "Colour")) item {
+            S7rdCard("Colour") {
+                Text("Recolours icons, clock, dock and the whole launcher.", color = Color.White.copy(alpha = 0.7f), fontSize = 12.sp)
+                Spacer(Modifier.height(8.dp))
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    AccentColor.entries.forEach { a ->
+                        Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.clickable { set { it.copy(accent = a) } }) {
+                            Box(
+                                Modifier.size(40.dp).clip(androidx.compose.foundation.shape.CircleShape).background(Color(a.argb))
+                                    .border(if (s.accent == a) 3.dp else 0.dp, Color.White, androidx.compose.foundation.shape.CircleShape),
+                            )
+                            Text(a.label, color = Color.White, fontSize = 11.sp)
+                        }
+                    }
+                }
+            }
+        }
+
+        // ---------------- Clock
+        if (show("look", "Clock")) item {
+            S7rdCard("Clock") {
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    ClockStyle.entries.forEach { c ->
+                        FilterChip(selected = s.clockStyle == c, onClick = { set { it.copy(clockStyle = c) } }, label = { Text(c.label) })
+                    }
+                }
+                SwitchRow("Show seconds", s.showClockSeconds) { v -> set { it.copy(showClockSeconds = v) } }
+                TextButton(onClick = { Actions.startOrToast(ctx, Intent(android.provider.AlarmClock.ACTION_SHOW_ALARMS)) }) { Text("Open alarms & timers") }
+            }
+        }
+
+        // ---------------- Icons
+        if (show("look", "Icons")) item {
+            S7rdCard("Icons") {
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    IconShape.entries.forEach { sh ->
+                        FilterChip(selected = s.iconShape == sh, onClick = { set { it.copy(iconShape = sh) } }, label = { Text(sh.label) })
+                    }
+                }
+                Text("Icon pack", color = Color.White, fontSize = 14.sp)
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    IconPack.entries.forEach { p -> FilterChip(selected = s.iconPack == p, onClick = { set { it.copy(iconPack = p) } }, label = { Text(p.label) }) }
+                }
+                if (s.iconPack == IconPack.External) {
+                    val packs = remember { ExternalIconPacks.installed(ctx) }
+                    if (packs.isEmpty()) Text("No icon packs installed. Get one from Play Store (search \"icon pack\"), then pick it here.", color = Color.White.copy(alpha = 0.7f), fontSize = 12.sp)
+                    packs.forEach { p ->
+                        Row(Modifier.fillMaxWidth().clickable { set { it.copy(externalPack = p.pkg) } }.padding(vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+                            RadioButton(selected = s.externalPack == p.pkg, onClick = { set { it.copy(externalPack = p.pkg) } })
+                            Text(p.label, color = Color.White)
+                        }
+                    }
+                    TextButton(onClick = { Actions.startOrToast(ctx, Intent(Intent.ACTION_VIEW, android.net.Uri.parse("market://search?q=icon%20pack&c=apps"))) }) { Text("Find icon packs") }
+                }
+                SwitchRow("Show app names", s.showLabels) { v -> set { it.copy(showLabels = v) } }
+                Text("Icon size: ${s.iconSize} dp", color = Color.White, fontSize = 14.sp, modifier = Modifier.padding(top = 6.dp))
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    listOf("S" to 42, "M" to 54, "L" to 66, "XL" to 80).forEach { (l, v) -> FilterChip(selected = s.iconSize == v, onClick = { set { it.copy(iconSize = v) } }, label = { Text(l) }) }
+                }
+                Slider(value = s.iconSize.toFloat(), onValueChange = { v -> set { it.copy(iconSize = v.toInt()) } }, valueRange = 32f..96f, steps = 31)
+                val preview by vm.dock.collectAsStateWithLifecycle()
+                val allApps by vm.apps.collectAsStateWithLifecycle()
+                val pv = preview.ifEmpty { allApps }.take(4)
+                if (pv.isNotEmpty()) Row(
+                    Modifier.fillMaxWidth().clip(RoundedCornerShape(18.dp)).background(Color(0x22000000)).padding(vertical = 10.dp),
+                    horizontalArrangement = Arrangement.SpaceEvenly,
+                ) { pv.forEach { a -> AppTile(a, s, s.showLabels, {}) {} } }
+                Text("Name size: ${s.labelSize} sp", color = Color.White, fontSize = 14.sp)
+                Slider(value = s.labelSize.toFloat(), onValueChange = { v -> set { it.copy(labelSize = v.toInt()) } }, valueRange = 9f..16f, steps = 6)
+                Text("Home grid columns", color = Color.White, fontSize = 14.sp)
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    (3..6).forEach { n -> FilterChip(selected = s.gridColumns == n, onClick = { set { it.copy(gridColumns = n) } }, label = { Text("$n") }) }
+                }
+            }
+        }
+
+        // ---------------- Gestures
+        if (show("home", "Home & gestures")) item {
+            S7rdCard("Home & gestures") {
+                SwitchRow("Feed page (swipe right)", s.showFeed) { v -> set { it.copy(showFeed = v) } }
+                SwitchRow("Haptic feedback", s.haptics) { v -> set { it.copy(haptics = v) } }
+                SwitchRow("Wallpaper scrolls between pages", s.wallpaperScroll) { v -> set { it.copy(wallpaperScroll = v) } }
+                Text("Gesture shortcuts", color = Color.White, fontSize = 14.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(top = 8.dp))
+                GesturePicker("Double-tap", s.gDoubleTap) { a -> set { it.copy(gDoubleTap = a) } }
+                GesturePicker("Swipe up", s.gSwipeUp) { a -> set { it.copy(gSwipeUp = a) } }
+                GesturePicker("Swipe down", s.gSwipeDown) { a -> set { it.copy(gSwipeDown = a) } }
+                GesturePicker("Two-finger swipe down", s.gTwoFingerDown) { a -> set { it.copy(gTwoFingerDown = a) } }
+                GesturePicker("Pinch in", s.gPinch) { a -> set { it.copy(gPinch = a) } }
+            }
+        }
+
+        // ---------------- Bars & navigation
+        if (show("home", "Top bar, navigation bar & navigation")) item {
+            S7rdCard("Top bar, navigation bar & navigation") {
+                Text("Top bar & navigation bar style", color = Color.White, fontSize = 14.sp)
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    BarStyle.entries.forEach { b -> FilterChip(selected = s.barStyle == b, onClick = { set { it.copy(barStyle = b) } }, label = { Text(b.label) }) }
+                }
+                SwitchRow("Hide top bar on S7R-d (swipe down to see)", s.hideStatusBar) { v -> set { it.copy(hideStatusBar = v) } }
+                SwitchRow("Hide navigation bar on S7R-d (swipe up to see)", s.hideNavBar) { v -> set { it.copy(hideNavBar = v) } }
+                SwitchRow("Dark bar icons (for light wallpapers)", s.darkBarIcons) { v -> set { it.copy(darkBarIcons = v) } }
+                Text("Phone settings", color = Color.White, fontSize = 14.sp, modifier = Modifier.padding(top = 6.dp))
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    AssistChip(onClick = { openSystemNavigation(ctx) }, label = { Text("Navigation type") })
+                    AssistChip(onClick = { Actions.startOrToast(ctx, Intent(android.provider.Settings.ACTION_DISPLAY_SETTINGS)) }, label = { Text("Display & notch") })
+                    AssistChip(onClick = { Actions.startOrToast(ctx, Intent("android.settings.NOTIFICATION_SETTINGS").takeIf { it.resolveActivity(ctx.packageManager) != null } ?: Intent(android.provider.Settings.ACTION_SETTINGS)) }, label = { Text("Notifications & status bar") })
+                    AssistChip(onClick = { expandStatusBar(ctx, true) }, label = { Text("Quick settings") })
+                }
+                Text("App drawer", color = Color.White, fontSize = 14.sp, modifier = Modifier.padding(top = 8.dp))
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    DrawerStyle.entries.forEach { d -> FilterChip(selected = s.drawerStyle == d, onClick = { set { it.copy(drawerStyle = d) } }, label = { Text(d.label) }) }
+                }
+                Spacer(Modifier.height(6.dp))
+                Text("Gestures vs 2/3-button navigation, and which icons the phone's top bar shows, are phone settings: Android lets launchers open those screens but not change them directly.",
+                    color = Color.White.copy(alpha = 0.6f), fontSize = 12.sp)
+            }
+        }
+
+        // ---------------- App lock
+        if (ChatHub.AVAILABLE && show("home", "Chats & badges")) item {
+            val on = ChatHub.enabled(ctx)
+            S7rdCard("Chats & badges") {
+                Text("Read and reply to WhatsApp, Telegram, SMS and more from S7R-d Chats, and show unread counts on icons. Uses notification access; messages stay on this phone.", color = Color.White.copy(alpha = 0.7f), fontSize = 12.sp)
+                SwitchRow("Unread badges on app icons", s.badges) { v -> set { it.copy(badges = v) } }
+                TextButton(onClick = { Actions.startOrToast(ctx, ChatHub.settingsIntent(ctx)) }) { Text(if (on) "Notification access: ON ✓ (change)" else "Turn on notification access") }
+            }
+        }
+
+        if (show("safe", "App lock")) item {
+            var setting by remember { mutableStateOf<LockMethod?>(null) }
+            setting?.let { m -> SecretDialog(m, onDone = { secret -> AppLock.setSecret(ctx, m, secret); set { it.copy(lockMethod = m) }; setting = null; Actions.toast(ctx, "${m.label} saved") }, onCancel = { setting = null }) }
+            S7rdCard("App lock") {
+                Text("Choose how locked apps open. Long-press any app › Lock app.", color = Color.White.copy(alpha = 0.75f), fontSize = 12.sp)
+                Spacer(Modifier.height(6.dp))
+                LockMethod.entries.forEach { m ->
+                    val on = s.lockMethod == m
+                    Row(
+                        Modifier.fillMaxWidth().padding(vertical = 3.dp).clip(RoundedCornerShape(14.dp))
+                            .background(if (on) Purple.copy(alpha = 0.28f) else Color(0x14FFFFFF))
+                            .border(1.dp, if (on) Purple else Color.Transparent, RoundedCornerShape(14.dp))
+                            .clickable {
+                                if (m == LockMethod.Biometric) set { it.copy(lockMethod = m) }
+                                else if (AppLock.hasSecret(ctx, m)) set { it.copy(lockMethod = m) } else setting = m
+                            }.padding(horizontal = 14.dp, vertical = 10.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Text(when (m) { LockMethod.Biometric -> "☝"; LockMethod.Pin -> "🔢"; LockMethod.Password -> "🔤" }, fontSize = 20.sp)
+                        Column(Modifier.weight(1f).padding(start = 12.dp)) {
+                            Text(m.label, color = Color.White, fontWeight = FontWeight.SemiBold)
+                            Text(when (m) {
+                                LockMethod.Biometric -> "Phone's fingerprint or face unlock (falls back to screen lock)"
+                                LockMethod.Pin -> "4–8 digits, S7R-d keypad"
+                                LockMethod.Password -> "Letters and numbers, at least 4"
+                            }, color = Color.White.copy(alpha = 0.6f), fontSize = 12.sp)
+                        }
+                        if (m != LockMethod.Biometric && AppLock.hasSecret(ctx, m)) Text("Change", color = PurpleLight, fontSize = 12.sp, modifier = Modifier.clip(RoundedCornerShape(10.dp)).clickable { setting = m }.padding(6.dp))
+                        if (on) Text(" ✓", color = PurpleLight, fontWeight = FontWeight.Black)
+                    }
+                }
+                if (s.lockMethod != LockMethod.Biometric) SwitchRow("Also allow fingerprint / face", s.lockBio) { v -> set { it.copy(lockBio = v) } }
+                SwitchRow("Lock S7R-d settings too", s.lockSettings) { v -> set { it.copy(lockSettings = v) } }
+                Text("Lock again after", color = Color.White, fontSize = 14.sp, modifier = Modifier.padding(top = 6.dp))
+                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    listOf(0 to "Every time", 30 to "30 sec", 60 to "1 min", 300 to "5 min").forEach { (sec, l) ->
+                        FilterChip(selected = s.relockSec == sec, onClick = { set { it.copy(relockSec = sec) } }, label = { Text(l, fontSize = 12.sp) })
+                    }
+                }
+                Text("If fingerprint isn't set up, S7R-d asks for your phone's own screen lock instead. Forgot your S7R-d PIN? Tap \"Forgot\" on the lock screen.",
+                    color = Color.White.copy(alpha = 0.55f), fontSize = 11.sp)
+                var picking by remember { mutableStateOf(false) }
+                TextButton(onClick = { picking = !picking }) { Text(if (picking) "Done choosing" else "🔒 Choose apps to lock") }
+                if (picking) {
+                    var q by remember { mutableStateOf("") }
+                    val all by vm.apps.collectAsStateWithLifecycle()
+                    OutlinedTextField(q, { q = it }, singleLine = true, placeholder = { Text("Search apps") }, modifier = Modifier.fillMaxWidth())
+                    all.filter { q.isBlank() || it.label.contains(q, true) }.take(60).forEach { app ->
+                        val on = locked.any { it.key == app.key }
+                        Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth().clickable { vm.setLocked(app, !on) }.padding(vertical = 3.dp)) {
+                            AppIconImage(app, s, 30); Spacer(Modifier.width(10.dp))
+                            Text(app.label, color = Color.White, modifier = Modifier.weight(1f))
+                            Switch(checked = on, onCheckedChange = { vm.setLocked(app, it) })
+                        }
+                    }
+                }
+                if (locked.isNotEmpty()) Text("Locked apps", color = Color.White, fontSize = 14.sp, modifier = Modifier.padding(top = 6.dp))
+                locked.forEach { app ->
+                    Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(vertical = 2.dp)) {
+                        AppIconImage(app, s, 32); Spacer(Modifier.width(10.dp))
+                        Text("🔒 " + app.label, color = Color.White, modifier = Modifier.weight(1f))
+                        TextButton(onClick = { vm.setLocked(app, false) }) { Text("Unlock") }
+                    }
+                }
+            }
+        }
+
+        // ---------------- Profiles & backup
+        if (show("more", "Saved setups & backup")) item {
+            S7rdCard("Saved setups & backup") {
+                Text("Save your current look and layout (icons, colour, clock, home apps, folders, dock) and switch between setups.",
+                    color = Color.White.copy(alpha = 0.75f), fontSize = 12.sp)
+                profiles.forEach { name ->
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Text("⭐ $name", color = Color.White, modifier = Modifier.weight(1f))
+                        TextButton(onClick = { Actions.toast(ctx, if (vm.applyProfile(name)) "Switched to $name" else "Couldn't load $name") }) { Text("Use") }
+                        TextButton(onClick = { vm.deleteProfile(name) }) { Text("Delete") }
+                    }
+                }
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    OutlinedTextField(profileName, { profileName = it }, singleLine = true, label = { Text("Setup name") }, modifier = Modifier.weight(1f))
+                    TextButton(enabled = profileName.isNotBlank(), onClick = { vm.saveProfile(profileName); Actions.toast(ctx, "Saved ${profileName.trim()}"); profileName = "" }) { Text("Save") }
+                }
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    OutlinedButton(onClick = { exportDoc.launch("S7R-d-backup.json") }) { Text("Back up to file") }
+                    OutlinedButton(onClick = { importDoc.launch(arrayOf("application/json", "text/plain", "*/*")) }) { Text("Restore") }
+                }
+            }
+        }
+
+        // ---------------- Hidden apps
+        if (hidden.isNotEmpty() && show("safe", "Hidden apps")) item {
+            S7rdCard("Hidden apps") {
+                hidden.forEach { app ->
+                    Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(vertical = 2.dp)) {
+                        AppIconImage(app, s, 36); Spacer(Modifier.width(10.dp))
+                        Text(app.label, color = Color.White, modifier = Modifier.weight(1f))
+                        TextButton(onClick = { vm.setHidden(app, false) }) { Text("Unhide") }
+                    }
+                }
+            }
+        }
+
+        // ---------------- Sounds
+        if (show("wall", "S7R-d sounds")) item {
+            S7rdCard("S7R-d sounds") {
+                if (!canWrite) {
+                    Text("To set a sound as your phone's default, allow \"Modify system settings\" for S7R-d.", color = Color.White.copy(alpha = 0.75f), fontSize = 12.sp)
+                    TextButton(onClick = { Actions.startOrToast(ctx, Sounds.writeSettingsIntent(ctx)) }) { Text("Allow") }
+                }
+                TONES.groupBy { it.group }.forEach { (group, list) ->
+                  Text(group.uppercase(), color = Purple, fontSize = 11.sp, fontWeight = FontWeight.Black, letterSpacing = 2.sp, modifier = Modifier.padding(top = 10.dp))
+                  list.forEach { t ->
+                    Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth().padding(vertical = 2.dp)) {
+                        IconButton(onClick = { Sounds.preview(ctx, t) }) { Icon(Icons.Default.PlayArrow, "Play ${t.title}", tint = PurpleLight) }
+                        Column(Modifier.weight(1f)) {
+                            Text(t.title, color = Color.White)
+                            Text(t.kind.label, color = PurpleLight, fontSize = 11.sp)
+                        }
+                        TextButton(onClick = {
+                            scope.launch {
+                                val ok = withContext(Dispatchers.IO) {
+                                    if (Sounds.canSetDefault(ctx)) Sounds.setDefault(ctx, t) else Sounds.install(ctx, t) != null
+                                }
+                                Actions.toast(ctx, when {
+                                    !ok -> "Couldn't save ${t.title}"
+                                    Sounds.canSetDefault(ctx) -> "${t.title} is now your ${t.kind.label.lowercase()}"
+                                    else -> "${t.title} added to your ${t.kind.label.lowercase()} sounds"
+                                })
+                            }
+                        }) { Text(if (canWrite) "Use" else "Add") }
+                    }
+                  }
+                }
+                TextButton(onClick = {
+                    scope.launch {
+                        val n = withContext(Dispatchers.IO) { TONES.count { Sounds.install(ctx, it) != null } }
+                        Actions.toast(ctx, "Added $n S7R-d sounds to your phone")
+                    }
+                }) { Text("Add all to phone sounds") }
+            }
+        }
+
+        // ---------------- Screensaver
+        if (show("wall", "Screensaver")) item {
+            S7rdCard("Screensaver") {
+                Text("Shows the animated S7R-d logo with a clock while charging or docked. Pick \"S7R-d Screensaver\".", color = Color.White.copy(alpha = 0.75f), fontSize = 13.sp)
+                TextButton(onClick = { Actions.startOrToast(ctx, Actions.screensaverSettings(), "This phone has no screen saver setting") }) { Text("Open screen saver settings") }
+            }
+        }
+
+        // ---------------- Accounts
+        if (show("safe", "Accounts")) item {
+            S7rdCard("Accounts") {
+                accounts.forEach { a ->
+                    Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(vertical = 4.dp)) {
+                        ProviderBadge(a.provider); Spacer(Modifier.width(10.dp))
+                        Text(a.name, color = Color.White, modifier = Modifier.weight(1f))
+                        TextButton(onClick = { vm.removeAccount(a) }) { Text("Remove") }
+                    }
+                }
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    OutlinedButton(onClick = { signIn("Google") }) { Text("Google") }
+                    OutlinedButton(onClick = { signIn("Microsoft") }) { Text("Microsoft") }
+                }
+            }
+        }
+
+        // ---------------- Privacy
+        if (show("safe", "Privacy & safety")) item {
+            S7rdCard("Privacy & safety") {
+                Text(
+                    "• No ads, analytics or trackers. Nothing about you is collected or uploaded.\n" +
+                        "• Internet is used only for: weather (Open-Meteo, location rounded to about 1 km, only if you allow location) and the PC link on your own Wi-Fi.\n" +
+                        "• Voice uses your phone's own speech service. S7R-d never records audio itself.\n" +
+                        "• Accounts, contacts and calendar are read on the phone only, when you allow them.\n" +
+                        "• No accessibility service, no notification access, no device admin.\n" +
+                        "• Signed with the S7R-d release key.",
+                    color = Color.White.copy(alpha = 0.75f), fontSize = 12.sp, lineHeight = 18.sp,
+                )
+            }
+        }
+
+        // ---------------- Developer
+        if (show("more", "About & developer")) item {
+            S7rdCard("About & developer") {
+                Text("Saghir Ahmad", color = Color.White, fontWeight = FontWeight.Bold, fontSize = 16.sp)
+                Text("Developer · S7R-d Built Different", color = PurpleLight, fontSize = 12.sp)
+                Spacer(Modifier.height(8.dp))
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    OutlinedButton(onClick = {
+                        Actions.startOrToast(ctx, Intent(Intent.ACTION_SENDTO, android.net.Uri.parse("mailto:sgramdkhn@gmail.com"))
+                            .putExtra(Intent.EXTRA_SUBJECT, "S7R-d Built Different"))
+                    }) { Text("✉ Email") }
+                    OutlinedButton(onClick = { Actions.startOrToast(ctx, Intent(Intent.ACTION_DIAL, android.net.Uri.parse("tel:03119270763"))) }) { Text("📞 Call") }
+                    OutlinedButton(onClick = { Actions.startOrToast(ctx, Intent(Intent.ACTION_VIEW, android.net.Uri.parse("https://wa.me/923119270763"))) }) { Text("💬 WhatsApp") }
+                }
+                Spacer(Modifier.height(6.dp))
+                Text("sgramdkhn@gmail.com · 0311 9270763", color = Color.White.copy(alpha = 0.7f), fontSize = 12.sp)
+            }
+        }
+
+        item {
+            Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
+                Wordmark(size = 18)
+                Text("BUILT DIFFERENT · v2.0", color = Purple, fontSize = 10.sp, letterSpacing = 4.sp, fontWeight = FontWeight.Black)
+            }
+        }
+    }
+
+    pickWallpaper?.let { name ->
+        AlertDialog(
+            onDismissRequest = { pickWallpaper = null },
+            title = { Text("Set wallpaper") },
+            text = { Text("Use this S7R-d wallpaper on:") },
+            confirmButton = {
+                Column {
+                    listOf(
+                        "Home screen" to WallpaperManager.FLAG_SYSTEM,
+                        "Lock screen" to WallpaperManager.FLAG_LOCK,
+                        "Both" to (WallpaperManager.FLAG_SYSTEM or WallpaperManager.FLAG_LOCK),
+                    ).forEach { (label, flag) ->
+                        TextButton(onClick = {
+                            pickWallpaper = null
+                            scope.launch {
+                                val ok = withContext(Dispatchers.IO) { runCatching { Actions.applyWallpaper(ctx, name, flag) }.isSuccess }
+                                Actions.toast(ctx, if (ok) "Wallpaper set" else "Couldn't set wallpaper")
+                            }
+                        }) { Text(label) }
+                    }
+                }
+            },
+            dismissButton = { TextButton(onClick = { pickWallpaper = null }) { Text("Cancel") } },
+        )
+    }
+}
+
+@Composable
+private fun WallTile(label: String, thumb: ImageBitmap?, live: Boolean = false, onClick: () -> Unit) {
+    Column(horizontalAlignment = Alignment.CenterHorizontally) {
+        Box(
+            Modifier.size(90.dp, 180.dp).clip(RoundedCornerShape(16.dp))
+                .background(Brush.verticalGradient(listOf(PurpleDeep, Ink)))
+                .border(1.dp, if (live) Purple else Color(0x33FFFFFF), RoundedCornerShape(16.dp))
+                .clickable(onClick = onClick),
+            contentAlignment = Alignment.Center,
+        ) {
+            when {
+                thumb != null -> Image(thumb, label, Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
+                live -> {
+                    Image(painterResource(com.s7rd.launcher.R.drawable.live_thumb), label, Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
+                    Text("LIVE", color = Color.White, fontWeight = FontWeight.Black, fontSize = 11.sp,
+                        modifier = Modifier.align(Alignment.TopEnd).padding(6.dp).clip(RoundedCornerShape(6.dp)).background(Purple).padding(horizontal = 6.dp, vertical = 2.dp))
+                }
+                else -> Text("+", color = PurpleLight, fontSize = 32.sp)
+            }
+        }
+        Spacer(Modifier.height(4.dp))
+        Text(label, color = Color.White, fontSize = 11.sp)
+    }
+}
+
+@Composable
+private fun SwitchRow(label: String, value: Boolean, onChange: (Boolean) -> Unit) {
+    Row(Modifier.fillMaxWidth().clickable { onChange(!value) }.padding(vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+        Text(label, color = Color.White, modifier = Modifier.weight(1f), fontSize = 14.sp)
+        Switch(checked = value, onCheckedChange = onChange)
+    }
+}
+
+@Composable
+private fun GesturePicker(label: String, value: GestureAction, onPick: (GestureAction) -> Unit) {
+    var open by remember { mutableStateOf(false) }
+    Box {
+        Row(Modifier.fillMaxWidth().clickable { open = true }.padding(vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+            Text(label, color = Color.White, modifier = Modifier.weight(1f), fontSize = 14.sp)
+            Text(value.label + "  ▾", color = PurpleLight, fontSize = 14.sp)
+        }
+        DropdownMenu(expanded = open, onDismissRequest = { open = false }) {
+            GestureAction.entries.forEach { a -> DropdownMenuItem(text = { Text(a.label) }, onClick = { open = false; onPick(a) }) }
+        }
+    }
+}
+
+
+@Composable
+private fun SecretDialog(m: LockMethod, onDone: (String) -> Unit, onCancel: () -> Unit) {
+    var first by remember { mutableStateOf("") }
+    var second by remember { mutableStateOf("") }
+    var err by remember { mutableStateOf<String?>(null) }
+    val pin = m == LockMethod.Pin
+    AlertDialog(
+        onDismissRequest = onCancel,
+        title = { Text(if (pin) "Set a PIN" else "Set a password") },
+        text = {
+            Column {
+                Text(if (pin) "4 to 8 digits." else "At least 4 characters (letters, numbers).", fontSize = 13.sp)
+                val kt = if (pin) androidx.compose.ui.text.input.KeyboardType.NumberPassword else androidx.compose.ui.text.input.KeyboardType.Password
+                OutlinedTextField(first, { first = it.take(if (pin) 8 else 64).let { v -> if (pin) v.filter(Char::isDigit) else v }; err = null }, singleLine = true,
+                    label = { Text(if (pin) "PIN" else "Password") }, visualTransformation = androidx.compose.ui.text.input.PasswordVisualTransformation(),
+                    keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(keyboardType = kt))
+                OutlinedTextField(second, { second = it.take(if (pin) 8 else 64).let { v -> if (pin) v.filter(Char::isDigit) else v }; err = null }, singleLine = true,
+                    label = { Text("Type again") }, visualTransformation = androidx.compose.ui.text.input.PasswordVisualTransformation(),
+                    keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(keyboardType = kt))
+                err?.let { Text(it, color = Color(0xFFFF8A8A), fontSize = 12.sp) }
+            }
+        },
+        confirmButton = {
+            TextButton(onClick = {
+                err = when {
+                    first.length < 4 -> "Too short"
+                    first != second -> "They don't match"
+                    else -> null
+                }
+                if (err == null) onDone(first)
+            }) { Text("Save") }
+        },
+        dismissButton = { TextButton(onClick = onCancel) { Text("Cancel") } },
+    )
+}
