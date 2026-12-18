@@ -91,6 +91,18 @@
             <meta-data android:name="android.service.wallpaper" android:resource="@xml/live_wallpaper" />
         </service>
 
+        <!-- S7R-d animated scenes (same designs as the PC app) -->
+        <service
+            android:name=".SceneWallpaperService"
+            android:exported="true"
+            android:label="@string/scene_wallpaper_name"
+            android:permission="android.permission.BIND_WALLPAPER">
+            <intent-filter>
+                <action android:name="android.service.wallpaper.WallpaperService" />
+            </intent-filter>
+            <meta-data android:name="android.service.wallpaper" android:resource="@xml/scene_wallpaper" />
+        </service>
+
         <!-- S7R-d screensaver (Settings > Display > Screen saver) -->
         <service
             android:name=".S7rdDreamService"

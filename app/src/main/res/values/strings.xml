@@ -4,4 +4,6 @@
     <string name="live_wallpaper_desc">The S7R-d animated 3D logo, looping.</string>
     <string name="screensaver_name">S7R-d Screensaver</string>
     <string name="chat_listener_name">S7R-d Chats &amp; badges</string>
+    <string name="scene_wallpaper_name">S7R-d Live Scenes</string>
+    <string name="scene_wallpaper_desc">10 animated S7R-d designs in your colour</string>
 </resources>

@@ -22,6 +22,16 @@ data class Tone(val title: String, val res: Int, val kind: ToneKind, val group: 
 
 /** Original S7R-d sounds bundled in res/raw. */
 val TONES = listOf(
+    Tone("Hyperdrive", R.raw.pc_hyperdrive, ToneKind.Ringtone, "PC set 3.1"),
+    Tone("Lo-Fi Night", R.raw.pc_lo_fi_night, ToneKind.Ringtone, "PC set 3.1"),
+    Tone("Marimba Rise", R.raw.pc_marimba_rise, ToneKind.Ringtone, "PC set 3.1"),
+    Tone("Retro Arcade", R.raw.pc_retro_arcade, ToneKind.Ringtone, "PC set 3.1"),
+    Tone("Deep Space", R.raw.pc_deep_space, ToneKind.Ringtone, "PC set 3.1"),
+    Tone("Desi Tabla", R.raw.pc_desi_tabla, ToneKind.Ringtone, "PC set 3.1"),
+    Tone("Crystal", R.raw.pc_crystal, ToneKind.Notification, "PC set 3.1"),
+    Tone("Pop", R.raw.pc_pop, ToneKind.Notification, "PC set 3.1"),
+    Tone("Swipe", R.raw.pc_swipe, ToneKind.Notification, "PC set 3.1"),
+    Tone("Level Up", R.raw.pc_level_up, ToneKind.Notification, "PC set 3.1"),
     Tone("Trance Rush", R.raw.rt3_trance_rush, ToneKind.Ringtone, "Premium 2.0"),
     Tone("Tears", R.raw.rt3_tears, ToneKind.Ringtone, "Premium 2.0"),
     Tone("Rage Core", R.raw.rt3_rage_core, ToneKind.Ringtone, "Premium 2.0"),

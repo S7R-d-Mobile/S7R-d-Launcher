@@ -70,4 +70,11 @@ class ScreenshotTest {
     @Test fun arrange() { val v = vm(); val apps = (1..12).map { i -> v.apps.value.getOrNull(i) }.filterNotNull(); shot("move_icons") { com.s7rd.launcher.ui.ArrangeGrid(v, v.home.value, v.settings.value, 4, {}) } }
     @Test fun care() { vm(); shot("device_care") { com.s7rd.launcher.ui.CareScreen {} } }
     @Test fun linkHub() { val v = vm(); shot("link_hub") { LinkScreen(v) {} } }
+    @Test fun scenes() { vm(); shot("live_scenes") {
+        androidx.compose.foundation.layout.Column {
+            com.s7rd.launcher.Scene.entries.chunked(5).forEach { row ->
+                androidx.compose.foundation.layout.Row { row.forEach { sc -> com.s7rd.launcher.ui.ScenePreview(sc, Modifier.size(androidx.compose.ui.unit.Dp(80f), androidx.compose.ui.unit.Dp(160f))) } }
+            }
+        }
+    } }
 }

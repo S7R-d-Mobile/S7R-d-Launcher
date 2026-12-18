@@ -38,7 +38,7 @@ data class PairOffer(val ips: List<String>, val port: Int, val code: String?, va
 data class FoundPc(val name: String, val id: String, val port: Int, val ips: List<String>)
 
 data class PcState(
-    val accent: String? = null, val wallpaper: String? = null, val liveMode: String = "off",
+    val accent: String? = null, val wallpaper: String? = null, val liveMode: String = "off", val liveScene: String? = null,
     val paused: Boolean = false, val pcBattery: Int? = null,
 )
 
@@ -265,11 +265,14 @@ object PcLink {
             "state" -> {
                 _state.value = PcState(
                     accent = j.optString("accent").ifEmpty { null }, wallpaper = j.optString("wallpaper").ifEmpty { null },
-                    liveMode = j.optString("liveMode", "off"), paused = j.optBoolean("paused"),
+                    liveMode = j.optString("liveMode", "off"), liveScene = j.optString("liveScene").ifEmpty { null }, paused = j.optBoolean("paused"),
                     pcBattery = if (j.has("pcBattery")) j.optInt("pcBattery") else null,
                 )
                 j.optString("pcName").takeIf { it.isNotEmpty() }?.let { _pcName.value = it; prefs.edit().putString("pcName", it).apply() }
                 _state.value.accent?.let { a -> main.post { onAccentFromPc?.invoke(a) } }
+                // Mirror the PC's animated scene on the phone's S7R-d live wallpaper (only if that wallpaper is in use).
+                val sc = _state.value.liveScene?.let { id -> runCatching { Scene.valueOf(id) }.getOrNull() }
+                if (_state.value.liveMode == "scene" && sc != null && Scenes.active(app) && Scenes.current(app) != sc) Scenes.set(app, sc)
             }
             "ring" -> main.post { startRing(j.optString("tone")) }
             "clipboard" -> main.post {
@@ -330,6 +333,9 @@ object PcLink {
     }
 
     fun ringPc() = send(JSONObject().put("t", "ring"))
+
+    /** Shows an S7R-d animated scene on the PC too. */
+    fun showSceneOnPc(s: Scene) = send(JSONObject().put("t", "cmd").put("cmd", "live").put("name", "live").put("mode", "scene").put("scene", s.name))
 
     /** Uploads a photo to the PC and sets it as the PC wallpaper. */
     suspend fun uploadWallpaper(uri: Uri, apply: Boolean = true): Boolean = withContext(Dispatchers.IO) {

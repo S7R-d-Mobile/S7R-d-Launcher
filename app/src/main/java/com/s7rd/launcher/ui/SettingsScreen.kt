@@ -1,5 +1,8 @@
 package com.s7rd.launcher.ui
 
+import androidx.compose.ui.graphics.nativeCanvas
+import androidx.compose.ui.graphics.drawscope.drawIntoCanvas
+import androidx.compose.ui.graphics.toArgb
 import com.s7rd.launcher.isLite
 
 import com.s7rd.launcher.withSkin
@@ -308,6 +311,28 @@ fun SettingsScreen(vm: LauncherViewModel, onClose: () -> Unit, onOpenLink: () ->
         }
 
         // ---------------- Wallpapers
+        if (show("wall", "Live scenes animated live wallpapers")) item {
+            S7rdCard("Live scenes (animated)") {
+                Text("10 moving S7R-d designs in your colour, the same as on the PC. Tap one to use it.", color = Color.White.copy(alpha = 0.7f), fontSize = 12.sp)
+                Spacer(Modifier.height(8.dp))
+                var cur by remember { mutableStateOf(com.s7rd.launcher.Scenes.current(ctx)) }
+                val linked by com.s7rd.launcher.PcLink.status.collectAsStateWithLifecycle()
+                LazyRow(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    items(com.s7rd.launcher.Scene.entries) { sc ->
+                        Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.width(96.dp).clip(RoundedCornerShape(14.dp)).clickable {
+                            cur = sc; com.s7rd.launcher.Scenes.apply(ctx, sc)
+                        }) {
+                            ScenePreview(sc, Modifier.size(96.dp, 170.dp).clip(RoundedCornerShape(14.dp))
+                                .then(if (cur == sc) Modifier.border(2.dp, Purple, RoundedCornerShape(14.dp)) else Modifier))
+                            Text(sc.label, color = Color.White, fontSize = 11.sp, maxLines = 1, modifier = Modifier.padding(top = 4.dp))
+                        }
+                    }
+                }
+                if (linked == com.s7rd.launcher.LinkStatus.Connected) TextButton(onClick = {
+                    Actions.toast(ctx, if (com.s7rd.launcher.PcLink.showSceneOnPc(cur)) "${cur.label} on your PC too" else "PC not connected")
+                }) { Text("🖥 Show ${cur.label} on PC too") }
+            }
+        }
         if (show("wall", "Wallpapers")) item {
             S7rdCard("Wallpapers") {
                 LazyRow(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -670,7 +695,7 @@ fun SettingsScreen(vm: LauncherViewModel, onClose: () -> Unit, onOpenLink: () ->
         item {
             Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
                 Wordmark(size = 18)
-                Text("BUILT DIFFERENT · v2.2", color = Purple, fontSize = 10.sp, letterSpacing = 4.sp, fontWeight = FontWeight.Black)
+                Text("BUILT DIFFERENT · v2.3", color = Purple, fontSize = 10.sp, letterSpacing = 4.sp, fontWeight = FontWeight.Black)
             }
         }
     }
@@ -784,4 +809,25 @@ private fun SecretDialog(m: LockMethod, onDone: (String) -> Unit, onCancel: () -
         },
         dismissButton = { TextButton(onClick = onCancel) { Text("Cancel") } },
     )
+}
+
+
+/** A small moving preview of a scene (slower and lighter than the real wallpaper). */
+@Composable
+fun ScenePreview(scene: com.s7rd.launcher.Scene, modifier: Modifier) {
+    val accent = Purple.toArgb()
+    val r = remember(scene) { com.s7rd.launcher.SceneRenderer(scene, accent) }
+    r.setAccent(accent)
+    val lite = LocalLite.current
+    var t by remember { mutableFloatStateOf(2f) }
+    if (!lite) LaunchedEffect(scene) { val start = System.nanoTime(); while (true) { kotlinx.coroutines.delay(66); t = 2f + (System.nanoTime() - start) / 1e9f } }
+    androidx.compose.foundation.Canvas(modifier) {
+        val tt = t
+        drawIntoCanvas { c ->
+            val bmp = android.graphics.Bitmap.createBitmap(size.width.toInt().coerceAtLeast(1), size.height.toInt().coerceAtLeast(1), android.graphics.Bitmap.Config.ARGB_8888)
+            r.draw(android.graphics.Canvas(bmp), tt)
+            c.nativeCanvas.drawBitmap(bmp, 0f, 0f, null)
+            bmp.recycle()
+        }
+    }
 }
