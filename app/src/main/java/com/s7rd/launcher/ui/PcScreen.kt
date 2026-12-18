@@ -94,7 +94,7 @@ fun PcScreenOverlay() {
                                 if (ev.changes.count { it.pressed } >= 2) {
                                     acc += ev.changes.first().positionChange().y
                                     val notches = (acc / 40f).toInt()
-                                    if (notches != 0) { PcLink.pcInput("scroll", "dy" to notches.coerceIn(-20, 20), "dx" to 0); acc -= notches * 40f }
+                                    if (notches != 0) { PcLink.pcInput("scroll", "dy" to (-notches).coerceIn(-20, 20), "dx" to 0); acc -= notches * 40f }
                                     ev.changes.forEach { it.consume() }
                                 }
                             } while (ev.changes.any { it.pressed })

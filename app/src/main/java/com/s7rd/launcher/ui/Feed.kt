@@ -276,6 +276,7 @@ fun FeedPage(vm: LauncherViewModel, visible: Boolean, onLaunch: (AppEntry) -> Un
                     TextButton(onClick = { onTool("care") }) { Text("✦ Device Care") }
                     TextButton(onClick = { onTool("network") }) { Text("📶 Network") }
                     TextButton(onClick = { onTool("activity") }) { Text("🕘 Activity") }
+                    TextButton(onClick = { onTool("player") }) { Text("▶ Player") }
                     TextButton(onClick = { if (!Actions.start(ctx, Actions.deepClean())) Actions.startOrToast(ctx, Actions.storageSettings()) }) { Text("Deep clean") }
                 }
                 careMsg?.let { Text(it, color = Color.White.copy(alpha = 0.8f), fontSize = 12.sp) }

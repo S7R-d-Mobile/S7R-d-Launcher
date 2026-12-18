@@ -207,6 +207,7 @@ fun LauncherRoot(vm: LauncherViewModel, homePressed: Flow<Unit>) {
                     "widgets" -> WidgetPicker(onClose = { tool = null })
                     "care" -> CareScreen(onClose = { tool = null })
                     "network" -> NetworkScreen(onClose = { tool = null })
+                    "player" -> MediaScreen(onClose = { tool = null })
                     "activity" -> ActivityScreen(vm, onClose = { tool = null })
                     "qr" -> QrScreen(onClose = { tool = null }, onOpenLink = { tool = null; linkOpen = true })
                 }

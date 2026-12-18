@@ -73,6 +73,7 @@ object Commands {
             "torch" in t || "flashlight" in t || "टॉर्च" in t -> return Command.Torch(!(words.contains("off") || "band" in words || "बंद" in t))
             "wallpaper" in t && ("next" in t || "change" in t || "badlo" in t) -> return Command.NextWallpaper
             "network" in t || "speed test" in t || "internet" in t -> return Command.Tool("network", "Network")
+            "player" in t || "music" in t || "video" in t || "gaana" in t -> return Command.Tool("player", "Player")
             "activity" in t || "history" in t -> return Command.Tool("activity", "My activity")
             "speed up" in t || "boost" in t || "clean" in t || "safai" in t -> return Command.SpeedUp
             "wifi" in t || "wi-fi" in t -> return Command.System(Intent(SysSettings.ACTION_WIFI_SETTINGS), "Wi-Fi settings")

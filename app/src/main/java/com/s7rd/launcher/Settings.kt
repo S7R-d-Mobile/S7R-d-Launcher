@@ -3,7 +3,11 @@ package com.s7rd.launcher
 import android.content.SharedPreferences
 
 enum class IconShape(val label: String) { Circle("Circle"), Squircle("Squircle"), Rounded("Rounded"), Square("Square"), Teardrop("Teardrop") }
-enum class ClockStyle(val label: String) { Hud("S7R-d HUD"), Glow("Glow"), Analog("Analog"), Stacked("Stacked"), Minimal("Minimal") }
+enum class ClockStyle(val label: String) {
+    Hud("S7R-d HUD"), Glow("Glow"), Analog("Analog"), Stacked("Stacked"), Minimal("Minimal"),
+    Crown("Luxury gold"), Ceramic("Ceramic"), Racing("Racing chrono"), Diver("Diver"), Pilot("Pilot"),
+    Flip("Flip digital"), Segment("LCD digital"),
+}
 enum class IconPack(val label: String) { S7rd("S7R-d 3D + auto"), System("Original"), Mono("Mono themed"), External("Installed icon pack") }
 
 /** Accent colours. hue = degrees to rotate the purple S7R-d icon art; null = greyscale. */
@@ -194,10 +198,10 @@ data class ThemePreset(val name: String, val wallpaper: String?, val apply: (Set
 val THEMES = listOf(
     ThemePreset("S7R-d Neon", "Hero") { it.copy(accent = AccentColor.Purple, iconPack = IconPack.S7rd, iconShape = IconShape.Squircle, clockStyle = ClockStyle.Hud, barStyle = BarStyle.Glow, dockStyle = DockStyle.Glass) },
     ThemePreset("Aurora", "Aurora") { it.copy(accent = AccentColor.Pink, iconPack = IconPack.S7rd, iconShape = IconShape.Circle, clockStyle = ClockStyle.Glow, barStyle = BarStyle.Glow, dockStyle = DockStyle.Floating) },
-    ThemePreset("Midnight Grid", "GridHorizon") { it.copy(accent = AccentColor.Blue, iconPack = IconPack.S7rd, iconShape = IconShape.Rounded, clockStyle = ClockStyle.Stacked, barStyle = BarStyle.Pattern, dockStyle = DockStyle.Line) },
-    ThemePreset("Emerald", "NeonBeams") { it.copy(accent = AccentColor.Green, iconPack = IconPack.S7rd, iconShape = IconShape.Teardrop, clockStyle = ClockStyle.Analog, barStyle = BarStyle.Solid, dockStyle = DockStyle.Accent) },
-    ThemePreset("Stealth", "Bolt") { it.copy(accent = AccentColor.Silver, iconPack = IconPack.Mono, iconShape = IconShape.Square, clockStyle = ClockStyle.Minimal, barStyle = BarStyle.Solid, dockStyle = DockStyle.Line) },
-    ThemePreset("Gold Rush", "Bolt") { it.copy(accent = AccentColor.Gold, iconPack = IconPack.S7rd, iconShape = IconShape.Squircle, clockStyle = ClockStyle.Glow, barStyle = BarStyle.Glow, dockStyle = DockStyle.Glass) },
+    ThemePreset("Midnight Grid", "GridHorizon") { it.copy(accent = AccentColor.Blue, iconPack = IconPack.S7rd, iconShape = IconShape.Rounded, clockStyle = ClockStyle.Segment, barStyle = BarStyle.Pattern, dockStyle = DockStyle.Line) },
+    ThemePreset("Emerald", "NeonBeams") { it.copy(accent = AccentColor.Green, iconPack = IconPack.S7rd, iconShape = IconShape.Teardrop, clockStyle = ClockStyle.Diver, barStyle = BarStyle.Solid, dockStyle = DockStyle.Accent) },
+    ThemePreset("Stealth", "Bolt") { it.copy(accent = AccentColor.Silver, iconPack = IconPack.Mono, iconShape = IconShape.Square, clockStyle = ClockStyle.Ceramic, barStyle = BarStyle.Solid, dockStyle = DockStyle.Line) },
+    ThemePreset("Gold Rush", "Bolt") { it.copy(accent = AccentColor.Gold, iconPack = IconPack.S7rd, iconShape = IconShape.Squircle, clockStyle = ClockStyle.Crown, barStyle = BarStyle.Glow, dockStyle = DockStyle.Glass) },
 )
 
 /** Switching look mode also sets matching icons, clock, bars and dock. Everything stays adjustable after. */

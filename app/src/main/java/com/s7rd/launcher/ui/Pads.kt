@@ -1,5 +1,7 @@
 package com.s7rd.launcher.ui
 
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.horizontalScroll
 import android.Manifest
 import android.content.Intent
 import android.content.pm.PackageManager
@@ -74,6 +76,7 @@ fun DialerPad(initial: String = "", onClose: () -> Unit, onMessage: (String) -> 
     }
     fun call(n: String) {
         if (n.isBlank()) return
+        Contacts.addRecent(ctx, n)
         // No CALL_PHONE permission: hand the number to the phone app, which places the call.
         Actions.startOrToast(ctx, Intent(Intent.ACTION_DIAL, Uri.parse("tel:" + Uri.encode(n))))
     }
@@ -82,7 +85,44 @@ fun DialerPad(initial: String = "", onClose: () -> Unit, onMessage: (String) -> 
         Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(Color(0xFF1A0E2B), Ink))).systemBarsPadding().padding(16.dp),
     ) {
         PadHeader("Phone", onClose)
+        var showAll by remember { mutableStateOf(false) }
+        var find by remember { mutableStateOf("") }
+        val recent = remember(number) { Contacts.recent(ctx) }
+        val favs = remember(contacts) { contacts.filter { it.starred }.take(8) }
+        if (showAll) {
+            OutlinedTextField(find, { find = it }, placeholder = { Text("Search contacts") }, singleLine = true, modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(18.dp))
+            val shown = remember(find, contacts) { if (find.isBlank()) contacts else Contacts.search(contacts, find, 500) }
+            androidx.compose.foundation.lazy.LazyColumn(Modifier.weight(1f).fillMaxWidth()) {
+                items(shown.size) { i -> val c = shown[i]
+                    val head = c.name.take(1).uppercase()
+                    if (i == 0 || shown[i - 1].name.take(1).uppercase() != head) Text(head, color = Purple, fontWeight = FontWeight.Bold, modifier = Modifier.padding(top = 10.dp, start = 6.dp))
+                    ContactRow(c.name, c.number, { number = c.digits; showAll = false }, { call(c.number) }, { onMessage(c.digits) })
+                }
+            }
+            TextButton(onClick = { showAll = false }) { Text("⌨ Back to keypad") }
+            return@Column
+        }
         Column(Modifier.weight(1f).fillMaxWidth(), verticalArrangement = Arrangement.Bottom) {
+            if (number.isEmpty()) {
+                if (favs.isNotEmpty()) {
+                    Text("★ Favourites", color = PurpleLight, fontSize = 12.sp)
+                    Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(vertical = 6.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                        favs.forEach { c ->
+                            Column(Modifier.width(64.dp).clickable { call(c.number) }, horizontalAlignment = Alignment.CenterHorizontally) {
+                                Box(Modifier.size(52.dp).clip(CircleShape).background(Brush.linearGradient(listOf(Purple, PurpleDeep))), contentAlignment = Alignment.Center) {
+                                    Text(c.name.take(1).uppercase(), color = Color.White, fontSize = 20.sp, fontWeight = FontWeight.Bold)
+                                }
+                                Text(c.name.substringBefore(' '), color = Color.White, fontSize = 11.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                            }
+                        }
+                    }
+                }
+                if (recent.isNotEmpty()) {
+                    Text("🕘 Recent from S7R-d", color = PurpleLight, fontSize = 12.sp)
+                    recent.take(4).forEach { n -> ContactRow(Contacts.nameFor(contacts, n) ?: n, n, { number = n }, { call(n) }, { onMessage(n) }) }
+                }
+                TextButton(onClick = { showAll = true }) { Text("👥 All contacts") }
+            }
             matches.forEach { c ->
                 Row(
                     Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).clickable { number = c.digits }.padding(vertical = 8.dp, horizontal = 6.dp),
@@ -166,6 +206,7 @@ fun MessagePad(initialNumber: String, onClose: () -> Unit) {
         val num = to.filter { it.isDigit() || it == '+' }
         Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
             Button(enabled = num.isNotEmpty(), modifier = Modifier.weight(1f), onClick = {
+                Contacts.addRecent(ctx, num)
                 Actions.startOrToast(ctx, Intent(Intent.ACTION_SENDTO, Uri.parse("smsto:" + Uri.encode(num))).putExtra("sms_body", text))
             }) { Text("Send SMS") }
             Button(enabled = num.isNotEmpty(), modifier = Modifier.weight(1f), colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF16A34A)), onClick = {
@@ -175,5 +216,16 @@ fun MessagePad(initialNumber: String, onClose: () -> Unit) {
         }
         Text("SMS opens your messaging app with the text ready, then tap send. (Android only lets the default SMS app send directly.)",
             color = Color.White.copy(alpha = 0.55f), fontSize = 11.sp)
+    }
+}
+
+@Composable
+private fun ContactRow(name: String, sub: String, onPick: () -> Unit, onCall: () -> Unit, onMsg: () -> Unit) {
+    Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).clickable(onClick = onPick).padding(vertical = 6.dp, horizontal = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+        Box(Modifier.size(36.dp).clip(CircleShape).background(PurpleDeep), contentAlignment = Alignment.Center) { Text(name.take(1).uppercase(), color = Color.White, fontWeight = FontWeight.Bold) }
+        Spacer(Modifier.width(12.dp))
+        Column(Modifier.weight(1f)) { Text(name, color = Color.White, maxLines = 1, overflow = TextOverflow.Ellipsis); if (sub != name) Text(sub, color = PurpleLight, fontSize = 12.sp) }
+        IconButton(onClick = onMsg) { Text("💬") }
+        IconButton(onClick = onCall) { Icon(Icons.Default.Call, "Call", tint = Purple) }
     }
 }

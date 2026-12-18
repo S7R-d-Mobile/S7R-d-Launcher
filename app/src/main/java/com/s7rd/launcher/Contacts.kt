@@ -5,7 +5,7 @@ import android.provider.ContactsContract
 import android.telephony.PhoneNumberUtils
 import android.telephony.TelephonyManager
 
-data class Contact(val name: String, val number: String, val digits: String, val t9: String)
+data class Contact(val name: String, val number: String, val digits: String, val t9: String, val starred: Boolean = false)
 
 object Contacts {
     private val T9 = mapOf('a' to '2','b' to '2','c' to '2','d' to '3','e' to '3','f' to '3','g' to '4','h' to '4','i' to '4',
@@ -26,12 +26,12 @@ object Contacts {
         val out = mutableListOf<Contact>()
         ctx.contentResolver.query(
             ContactsContract.CommonDataKinds.Phone.CONTENT_URI,
-            arrayOf(ContactsContract.CommonDataKinds.Phone.DISPLAY_NAME, ContactsContract.CommonDataKinds.Phone.NUMBER),
+            arrayOf(ContactsContract.CommonDataKinds.Phone.DISPLAY_NAME, ContactsContract.CommonDataKinds.Phone.NUMBER, ContactsContract.CommonDataKinds.Phone.STARRED),
             null, null, ContactsContract.CommonDataKinds.Phone.DISPLAY_NAME + " ASC",
         )?.use { c ->
             while (c.moveToNext()) {
                 val name = c.getString(0) ?: continue; val num = c.getString(1) ?: continue
-                out += Contact(name, num, num.filter { it.isDigit() || it == '+' }, t9(name))
+                out += Contact(name, num, num.filter { it.isDigit() || it == '+' }, t9(name), c.getInt(2) == 1)
             }
         }
         out.distinctBy { it.name + it.digits.takeLast(9) }
@@ -54,4 +54,13 @@ object Contacts {
         val iso = ctx.getSystemService(TelephonyManager::class.java)?.let { it.simCountryIso.ifEmpty { it.networkCountryIso } }?.uppercase().orEmpty().ifEmpty { "PK" }
         return PhoneNumberUtils.formatNumberToE164(number, iso) ?: number.filter { it.isDigit() || it == '+' }
     }
+
+    /** Numbers you dialled or messaged from S7R-d (kept only on this phone). */
+    fun recent(ctx: Context): List<String> = ctx.getSharedPreferences("pads", Context.MODE_PRIVATE).getString("recent", "")!!.split('|').filter { it.isNotBlank() }
+    fun addRecent(ctx: Context, n: String) {
+        val d = n.filter { it.isDigit() || it == '+' }; if (d.isEmpty()) return
+        val l = (listOf(d) + recent(ctx).filter { it != d }).take(20)
+        ctx.getSharedPreferences("pads", Context.MODE_PRIVATE).edit().putString("recent", l.joinToString("|")).apply()
+    }
+    fun nameFor(all: List<Contact>, n: String): String? { val t = n.filter(Char::isDigit).takeLast(9); return if (t.length < 6) null else all.firstOrNull { it.digits.endsWith(t) }?.name }
 }

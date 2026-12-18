@@ -388,7 +388,20 @@ private fun ClockBlock(style: ClockStyle, seconds: Boolean, battery: Int, chargi
             Text(time, color = Color.White, fontSize = (size * 0.7f).sp, fontWeight = FontWeight.Light, modifier = openAlarms)
             sub()
         }
-        ClockStyle.Analog -> Row(verticalAlignment = Alignment.CenterVertically) {
+        in WATCH_STYLES -> Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
+            WatchFace(style, (size * 3.2f).coerceIn(150f, 260f).dp, openAlarms)
+            Spacer(Modifier.height(8.dp)); sub()
+        }
+        ClockStyle.Flip, ClockStyle.Segment -> {
+            val cal = Calendar.getInstance().apply { setTime(now) }
+            val h = if (is24) "%02d".format(cal.get(Calendar.HOUR_OF_DAY)) else "%02d".format((cal.get(Calendar.HOUR) + 11) % 12 + 1)
+            val m = "%02d".format(cal.get(Calendar.MINUTE))
+            Column(openAlarms) {
+                if (style == ClockStyle.Flip) FlipClock(h, m, size * 0.9f) else SegmentClock(if (seconds) "$h:$m:%02d".format(cal.get(Calendar.SECOND)) else "$h:$m", size * 0.95f)
+                Spacer(Modifier.height(6.dp)); sub()
+            }
+        }
+        else -> Row(verticalAlignment = Alignment.CenterVertically) {
             AnalogClock(now, (size * 2.1f).dp, pulse, openAlarms)
             Spacer(Modifier.width(18.dp))
             Column {

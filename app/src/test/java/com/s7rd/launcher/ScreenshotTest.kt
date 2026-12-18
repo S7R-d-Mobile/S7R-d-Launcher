@@ -1,5 +1,6 @@
 package com.s7rd.launcher
 
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
@@ -84,4 +85,13 @@ class ScreenshotTest {
     @Test fun skinCockpit() { val v = vm(); v.updateSettings { it.withSkin(Skin.Cockpit) }; shot("skin_cockpit") { HomePage(v, {}, {}, {}) } }
     @Test fun netPage() { vm(); shot("network") { com.s7rd.launcher.ui.NetworkScreen {} } }
     @Test fun activityPage() { val v = vm(); shot("activity") { com.s7rd.launcher.ui.ActivityScreen(v) {} } }
+    @Test fun watches() { vm(); shot("clock_styles") {
+        androidx.compose.foundation.layout.Column(Modifier.background(androidx.compose.ui.graphics.Color(0xFF0B0716))) {
+            listOf(listOf(ClockStyle.Crown, ClockStyle.Ceramic), listOf(ClockStyle.Racing, ClockStyle.Diver), listOf(ClockStyle.Pilot)).forEach { row ->
+                androidx.compose.foundation.layout.Row { row.forEach { st -> com.s7rd.launcher.ui.WatchFace(st, androidx.compose.ui.unit.Dp(190f), Modifier.padding(androidx.compose.ui.unit.Dp(6f))) } }
+            }
+            com.s7rd.launcher.ui.FlipClock("12", "34", 56f)
+            com.s7rd.launcher.ui.SegmentClock("12:34:56", 56f)
+        }
+    } }
 }
