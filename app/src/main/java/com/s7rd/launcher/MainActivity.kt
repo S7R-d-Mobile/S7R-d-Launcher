@@ -19,6 +19,7 @@ class MainActivity : FragmentActivity() {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
         setContent { LauncherRoot(vm, homePressed) }
+        androidx.core.content.ContextCompat.registerReceiver(this, unlockReceiver, android.content.IntentFilter(android.content.Intent.ACTION_USER_PRESENT), androidx.core.content.ContextCompat.RECEIVER_NOT_EXPORTED)
     }
 
     override fun onNewIntent(intent: Intent) {
@@ -26,7 +27,14 @@ class MainActivity : FragmentActivity() {
         if (Intent.ACTION_MAIN == intent.action) homePressed.tryEmit(Unit)
     }
 
+    /** Phone unlocked: play the S7RD intro the next time the home screen shows (or right away if it is showing). */
+    private val unlockReceiver = object : android.content.BroadcastReceiver() {
+        override fun onReceive(c: android.content.Context, i: android.content.Intent) { com.s7rd.launcher.ui.Intro.request() }
+    }
+
     override fun onStart() { super.onStart(); runCatching { Widgets.host.startListening() } }
+    override fun onDestroy() { runCatching { unregisterReceiver(unlockReceiver) }; super.onDestroy() }
+
     override fun onStop() { super.onStop(); runCatching { Widgets.host.stopListening() } }
 
     override fun onResume() {

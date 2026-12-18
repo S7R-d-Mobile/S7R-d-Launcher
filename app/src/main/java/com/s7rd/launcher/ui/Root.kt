@@ -46,10 +46,11 @@ fun LauncherRoot(vm: LauncherViewModel, homePressed: Flow<Unit>) {
     var msgTo by rememberSaveable { mutableStateOf("") }
     val scope0 = rememberCoroutineScope()
     var pagerRef: androidx.compose.foundation.pager.PagerState? = null
-    val openTool: (String) -> Unit = { t -> if (t == "feed") scope0.launch { pagerRef?.animateScrollToPage(0) } else tool = t }
+    val feedPage = if (!settings.showFeed) -1 else if (settings.feedRight) 1 else 0
+    val openTool: (String) -> Unit = { t -> if (t == "feed") { if (feedPage >= 0) scope0.launch { pagerRef?.animateScrollToPage(feedPage) } } else tool = t }
     var drawerFocusSearch by remember { mutableStateOf(false) }
     val pages = if (settings.showFeed) 2 else 1
-    val homePage = pages - 1
+    val homePage = if (settings.showFeed && settings.feedRight) 0 else pages - 1
     val pager = rememberPagerState(initialPage = homePage) { pages }
     pagerRef = pager
     // Wallpaper scrolling: move the wallpaper as you swipe between the feed and home pages.
@@ -71,7 +72,7 @@ fun LauncherRoot(vm: LauncherViewModel, homePressed: Flow<Unit>) {
             scope.launch { pager.animateScrollToPage(homePage) }
         }
     }
-    LaunchedEffect(pages) { if (pager.currentPage > homePage) pager.scrollToPage(homePage) }
+    LaunchedEffect(pages, homePage) { if (pager.currentPage != homePage) pager.scrollToPage(homePage) }
 
     // A home screen never "backs out": Back closes whatever is open, then returns to home.
     BackHandler(enabled = true) {
@@ -124,10 +125,10 @@ fun LauncherRoot(vm: LauncherViewModel, homePressed: Flow<Unit>) {
     androidx.compose.runtime.CompositionLocalProvider(LocalCommands provides commands, LocalLite provides lite, LocalPaused provides covered) {
     MaterialTheme(colorScheme = s7rdColors()) {
         Box(Modifier.fillMaxSize()) {
-            HorizontalPager(state = pager, modifier = Modifier.fillMaxSize(), beyondViewportPageCount = 1) { page ->
+            HorizontalPager(state = pager, modifier = Modifier.fillMaxSize(), beyondViewportPageCount = 1, userScrollEnabled = pages > 1) { page ->
               androidx.compose.foundation.layout.Box(Modifier.pageEffect(pager, page, if (settings.isLite(ctx)) com.s7rd.launcher.PageEffect.Flat else settings.pageEffect)) {
-                if (settings.showFeed && page == 0) {
-                    FeedPage(vm = vm, visible = pager.currentPage == 0, onLaunch = launch, onOpenSettings = { settingsOpen = true }, onOpenLink = { linkOpen = true }, onTool = openTool)
+                if (page == feedPage) {
+                    FeedPage(vm = vm, visible = pager.currentPage == feedPage, onLaunch = launch, onOpenSettings = { settingsOpen = true }, onOpenLink = { linkOpen = true }, onTool = openTool)
                 } else {
                     HomePage(
                         vm = vm,
@@ -186,6 +187,7 @@ fun LauncherRoot(vm: LauncherViewModel, homePressed: Flow<Unit>) {
             }
             SystemBars(settings.barStyle)
             RingOverlay()
+            IntroOverlay(settings.unlockIntro, lite) { scope.launch { if (pager.currentPage != homePage) pager.scrollToPage(homePage) } }
             val lockReq by com.s7rd.launcher.AppLock.pending.collectAsStateWithLifecycle()
             lockReq?.let { LockScreen(it) }
         }

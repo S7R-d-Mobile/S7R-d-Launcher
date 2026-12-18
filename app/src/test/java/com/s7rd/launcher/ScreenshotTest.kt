@@ -67,7 +67,7 @@ class ScreenshotTest {
     @Test @Config(qualifiers = "w891dp-h411dp-xxhdpi") fun homeLandscape() { val v = vm(); shot("home_landscape") { HomePage(v, {}, {}, {}) } }
     @Test fun widgetPicker() { vm(); shot("widget_picker") { com.s7rd.launcher.ui.WidgetPicker {} } }
     @Test fun feedWidgets() { val v = vm(); Widgets.init(ApplicationProvider.getApplicationContext()); shot("feed_widgets") { FeedPage(v, true, {}, {}, {}) } }
-    @Test fun arrange() { val v = vm(); val apps = (1..12).map { i -> v.apps.value.getOrNull(i) }.filterNotNull(); shot("move_icons") { com.s7rd.launcher.ui.ArrangeGrid(v, v.home.value, v.settings.value, 4, {}) } }
+    @Test fun arrange() { val v = vm(); val apps = (1..12).map { i -> v.apps.value.getOrNull(i) }.filterNotNull(); shot("move_icons") { com.s7rd.launcher.ui.ArrangeGrid(v, v.homeSlots.value, v.settings.value, 4, {}) } }
     @Test fun care() { vm(); shot("device_care") { com.s7rd.launcher.ui.CareScreen {} } }
     @Test fun linkHub() { val v = vm(); shot("link_hub") { LinkScreen(v) {} } }
     @Test fun scenes() { vm(); shot("live_scenes") {
@@ -77,4 +77,5 @@ class ScreenshotTest {
             }
         }
     } }
+    @Test fun intro() { vm(); com.s7rd.launcher.ui.Intro.request(); shot("unlock_intro") { com.s7rd.launcher.ui.IntroOverlay(true, true) {} } }
 }

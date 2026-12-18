@@ -18,7 +18,8 @@ val BUNDLED_WALLPAPERS = listOf("Hero", "Aurora", "Bolt", "GridHorizon", "NeonBe
     "AmoledInk", "AuroraRibbons", "Bokeh", "BoltStorm", "Circuit", "Facets", "Galaxy", "GlassBlobs", "HalftoneWave", "HexLattice", "LightBeams", "LiquidGradient", "Nebula", "NeonWaves", "NightRidges", "Orbits", "RadarRings", "SynthSunset", "Topographic", "WarpSpeed",
     "SynthSun", "DigitalRain", "LiquidChrome", "NeonRings", "DataStream", "Constellation", "Plasma", "SpiralGalaxy", "EqualizerCity", "MeshSilk",
     "S7Rd_HeroGlow", "S7Rd_Monogram", "S7Rd_Carbon", "S7Rd_GoldEdition", "S7Rd_GlassCard", "S7Rd_Badge", "S7Rd_AmoledMark", "S7Rd_Velocity",
-    "S7Rd_Live_NeonGrid", "S7Rd_Live_AuroraWaves", "S7Rd_Live_HexPulse", "S7Rd_Live_RadarScan", "S7Rd_Live_Storm", "S7Rd_Live_Galaxy", "S7Rd_Live_BoltRain", "S7Rd_Live_Beats", "S7Rd_Live_WarpTunnel", "S7Rd_Live_Mesh")
+    "S7Rd_Live_NeonGrid", "S7Rd_Live_AuroraWaves", "S7Rd_Live_HexPulse", "S7Rd_Live_RadarScan", "S7Rd_Live_Storm", "S7Rd_Live_Galaxy", "S7Rd_Live_BoltRain", "S7Rd_Live_Beats", "S7Rd_Live_WarpTunnel", "S7Rd_Live_Mesh",
+    "S7Rd_Eclipse", "S7Rd_Prism", "S7Rd_Silk", "S7Rd_NeonCity", "S7Rd_Crystal", "S7Rd_DualTone")
 
 object Actions {
     fun canHandle(ctx: Context, intent: Intent) = intent.resolveActivity(ctx.packageManager) != null

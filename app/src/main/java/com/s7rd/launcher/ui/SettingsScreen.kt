@@ -284,6 +284,8 @@ fun SettingsScreen(vm: LauncherViewModel, onClose: () -> Unit, onOpenLink: () ->
                     com.s7rd.launcher.OpenAnim.entries.forEach { e -> FilterChip(selected = s.openAnim == e, onClick = { set { it.copy(openAnim = e) } }, label = { Text(e.label) }) }
                 }
                 SwitchRow("Glow behind icons", s.iconGlow) { v -> set { it.copy(iconGlow = v) } }
+                SwitchRow("S7RD animation when you unlock the phone", s.unlockIntro) { v -> set { it.copy(unlockIntro = v) } }
+                TextButton(onClick = { com.s7rd.launcher.ui.Intro.request() }) { Text("▶ Play it now") }
                 Text("Lite mode turns these off automatically on slow phones.", color = Color.White.copy(alpha = 0.55f), fontSize = 11.sp)
             }
         }
@@ -441,7 +443,14 @@ fun SettingsScreen(vm: LauncherViewModel, onClose: () -> Unit, onOpenLink: () ->
         // ---------------- Gestures
         if (show("home", "Home & gestures")) item {
             S7rdCard("Home & gestures") {
-                SwitchRow("Feed page (swipe right)", s.showFeed) { v -> set { it.copy(showFeed = v) } }
+                Text("Navigation", color = Color.White, fontSize = 14.sp, fontWeight = FontWeight.Bold)
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    FilterChip(selected = s.showFeed && !s.feedRight, onClick = { set { it.copy(showFeed = true, feedRight = false) } }, label = { Text("My Feed on left") })
+                    FilterChip(selected = s.showFeed && s.feedRight, onClick = { set { it.copy(showFeed = true, feedRight = true) } }, label = { Text("My Feed on right") })
+                    FilterChip(selected = !s.showFeed, onClick = { set { it.copy(showFeed = false) } }, label = { Text("Home screen only") })
+                }
+                Text(if (s.showFeed) "Swipe ${if (s.feedRight) "left" else "right"} on home to open My Feed." else "No side pages: swiping sideways does nothing.",
+                    color = Color.White.copy(alpha = 0.55f), fontSize = 11.sp)
                 SwitchRow("Haptic feedback", s.haptics) { v -> set { it.copy(haptics = v) } }
                 SwitchRow("Wallpaper scrolls between pages", s.wallpaperScroll) { v -> set { it.copy(wallpaperScroll = v) } }
                 Text("Gesture shortcuts", color = Color.White, fontSize = 14.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(top = 8.dp))
@@ -695,7 +704,7 @@ fun SettingsScreen(vm: LauncherViewModel, onClose: () -> Unit, onOpenLink: () ->
         item {
             Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
                 Wordmark(size = 18)
-                Text("BUILT DIFFERENT · v2.3", color = Purple, fontSize = 10.sp, letterSpacing = 4.sp, fontWeight = FontWeight.Black)
+                Text("BUILT DIFFERENT · v2.4", color = Purple, fontSize = 10.sp, letterSpacing = 4.sp, fontWeight = FontWeight.Black)
             }
         }
     }

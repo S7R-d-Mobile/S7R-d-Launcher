@@ -11,6 +11,10 @@ enum class AccentColor(val label: String, val argb: Long, val hue: Float?) {
     Purple("Purple", 0xFFA855F7, 0f), Blue("Blue", 0xFF3B82F6, -54f), Cyan("Cyan", 0xFF06B6D4, -82f),
     Green("Green", 0xFF22C55E, -129f), Gold("Gold", 0xFFEAB308, 134f), Orange("Orange", 0xFFF97316, 114f),
     Red("Red", 0xFFEF4444, 89f), Pink("Pink", 0xFFEC4899, 59f), Silver("Silver", 0xFFCBD5E1, null),
+    Indigo("Indigo", 0xFF6366F1, -32f), Violet("Violet", 0xFF8B5CF6, -13f), Magenta("Magenta", 0xFFD946EF, 21f),
+    Rose("Rose", 0xFFF43F5E, 79f), Crimson("Crimson", 0xFFDC143C, 77f), Coral("Coral", 0xFFFF7F50, 105f),
+    Amber("Amber", 0xFFF59E0B, 127f), Lime("Lime", 0xFF84CC16, 174f), Mint("Mint", 0xFF34D399, -113f),
+    Teal("Teal", 0xFF14B8A6, -98f), Sky("Sky", 0xFF0EA5E9, -72f), White("Pearl", 0xFFF8FAFC, null),
 }
 
 fun AccentColor.hex() = "#%06x".format(argb and 0xFFFFFF)
@@ -59,6 +63,7 @@ data class Settings(
     val gridColumns: Int = 4,
     val showLabels: Boolean = true,
     val showFeed: Boolean = true,
+    val feedRight: Boolean = false,
     val doubleTapLock: Boolean = true,
     val swipeDown: SwipeDown = SwipeDown.Notifications,
     val showClockSeconds: Boolean = false,
@@ -93,11 +98,12 @@ data class Settings(
     val pageEffect: PageEffect = PageEffect.Depth,
     val openAnim: OpenAnim = OpenAnim.Zoom,
     val iconGlow: Boolean = true,
+    val unlockIntro: Boolean = true,
 ) {
     fun save(p: SharedPreferences) = p.edit()
         .putString("iconShape", iconShape.name).putString("iconPack", iconPack.name).putString("accent", accent.name)
         .putInt("iconSize", iconSize).putInt("gridColumns", gridColumns)
-        .putBoolean("showLabels", showLabels).putBoolean("showFeed", showFeed)
+        .putBoolean("showLabels", showLabels).putBoolean("showFeed", showFeed).putBoolean("feedRight", feedRight)
         .putBoolean("doubleTapLock", doubleTapLock).putString("swipeDown", swipeDown.name)
         .putBoolean("showClockSeconds", showClockSeconds)
         .putString("clockStyle", clockStyle.name).putBoolean("haptics", haptics).putBoolean("badges", badges).putBoolean("syncPcTheme", syncPcTheme)
@@ -109,7 +115,7 @@ data class Settings(
         .putString("skin", skin.name).putString("liteMode", liteMode.name)
         .putString("lockMethod", lockMethod.name).putBoolean("lockBio", lockBio).putBoolean("lockSettings", lockSettings).putInt("relockSec", relockSec)
         .putBoolean("hideStatusBar", hideStatusBar).putBoolean("hideNavBar", hideNavBar).putBoolean("darkBarIcons", darkBarIcons)
-        .putInt("labelSize", labelSize).putString("pageEffect", pageEffect.name).putString("openAnim", openAnim.name).putBoolean("iconGlow", iconGlow).apply()
+        .putInt("labelSize", labelSize).putString("pageEffect", pageEffect.name).putString("openAnim", openAnim.name).putBoolean("iconGlow", iconGlow).putBoolean("unlockIntro", unlockIntro).apply()
 
     companion object {
         private fun ga(p: SharedPreferences, k: String, d: GestureAction) =
@@ -124,6 +130,7 @@ data class Settings(
                 gridColumns = p.getInt("gridColumns", d.gridColumns),
                 showLabels = p.getBoolean("showLabels", d.showLabels),
                 showFeed = p.getBoolean("showFeed", d.showFeed),
+                feedRight = p.getBoolean("feedRight", d.feedRight),
                 doubleTapLock = p.getBoolean("doubleTapLock", d.doubleTapLock),
                 swipeDown = runCatching { SwipeDown.valueOf(p.getString("swipeDown", null)!!) }.getOrDefault(d.swipeDown),
                 showClockSeconds = p.getBoolean("showClockSeconds", d.showClockSeconds),
@@ -156,6 +163,7 @@ data class Settings(
                 pageEffect = runCatching { PageEffect.valueOf(p.getString("pageEffect", null)!!) }.getOrDefault(d.pageEffect),
                 openAnim = runCatching { OpenAnim.valueOf(p.getString("openAnim", null)!!) }.getOrDefault(d.openAnim),
                 iconGlow = p.getBoolean("iconGlow", d.iconGlow),
+                unlockIntro = p.getBoolean("unlockIntro", d.unlockIntro),
             )
         }
     }

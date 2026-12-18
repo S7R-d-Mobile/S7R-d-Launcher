@@ -77,6 +77,7 @@ fun HomePage(
     val s by vm.settings.collectAsStateWithLifecycle()
     val dock by vm.dock.collectAsStateWithLifecycle()
     val home by vm.home.collectAsStateWithLifecycle()
+    val slots by vm.homeSlots.collectAsStateWithLifecycle()
     var menu by remember { mutableStateOf(false) }
     val commands = LocalCommands.current
     val runGesture: (GestureAction) -> Unit = { a ->
@@ -176,7 +177,7 @@ fun HomePage(
                             modifier = Modifier.align(Alignment.BottomCenter).padding(bottom = 24.dp),
                         )
                     } else if (arranging && home.isNotEmpty()) {
-                        ArrangeGrid(vm, home, s, columns, onDone = { arranging = false }, modifier = Modifier.fillMaxWidth().weight(1f).verticalScroll(rememberScrollState()))
+                        ArrangeGrid(vm, slots, s, columns, onDone = { arranging = false }, modifier = Modifier.fillMaxWidth().weight(1f))
                     } else if (home.isNotEmpty() || folders.isNotEmpty()) {
                         Column(Modifier.fillMaxWidth().weight(1f).verticalScroll(rememberScrollState())) {
                             folders.chunked(columns).forEach { row ->
@@ -188,9 +189,10 @@ fun HomePage(
                                 }
                                 Spacer(Modifier.height(8.dp))
                             }
-                            home.chunked(columns).forEach { row ->
+                            slots.chunked(columns).forEach { row ->
                                 Row(Modifier.fillMaxWidth()) {
                                     row.forEach { app ->
+                                        if (app == null) { Spacer(Modifier.weight(1f).height((s.iconSize + 30).dp)); return@forEach }
                                         Box(Modifier.weight(1f), contentAlignment = Alignment.Center) {
                                             AppTile(app, s, s.showLabels, { onLaunch(app) }, vm = vm) { close ->
                                                 DropdownMenuItem(text = { Text("✥ Move icons") }, onClick = { close(); arranging = true })

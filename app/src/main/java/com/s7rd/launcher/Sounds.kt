@@ -21,7 +21,19 @@ enum class ToneKind(val label: String, val dir: String, val rmType: Int) {
 data class Tone(val title: String, val res: Int, val kind: ToneKind, val group: String = kind.label + "s")
 
 /** Original S7R-d sounds bundled in res/raw. */
-val TONES = listOf(
+private val BASE_TONES = listOf(
+    Tone("Opening", R.raw.s7rd_opening, ToneKind.Ringtone, "Top phone styles"),
+    Tone("Reflection", R.raw.s7rd_reflection, ToneKind.Ringtone, "Top phone styles"),
+    Tone("Joy Dawn", R.raw.s7rd_joy_dawn, ToneKind.Ringtone, "Top phone styles"),
+    Tone("Breeze", R.raw.s7rd_breeze, ToneKind.Ringtone, "Top phone styles"),
+    Tone("Orbit Rise", R.raw.s7rd_orbit_rise, ToneKind.Ringtone, "Top phone styles"),
+    Tone("Afro Beat", R.raw.s7rd_afro_beat, ToneKind.Ringtone, "Top phone styles"),
+    Tone("Fresh Morning", R.raw.s7rd_fresh_morning, ToneKind.Ringtone, "Top phone styles"),
+    Tone("Classic Ring", R.raw.s7rd_classic_ring, ToneKind.Ringtone, "Top phone styles"),
+    Tone("Triple Chime", R.raw.s7rd_triple_chime, ToneKind.Notification, "Top phone styles"),
+    Tone("Note Drop", R.raw.s7rd_note_drop, ToneKind.Notification, "Top phone styles"),
+    Tone("Bubble Up", R.raw.s7rd_bubble_up, ToneKind.Notification, "Top phone styles"),
+    Tone("Soft Ping", R.raw.s7rd_soft_ping, ToneKind.Notification, "Top phone styles"),
     Tone("Hyperdrive", R.raw.pc_hyperdrive, ToneKind.Ringtone, "PC set 3.1"),
     Tone("Lo-Fi Night", R.raw.pc_lo_fi_night, ToneKind.Ringtone, "PC set 3.1"),
     Tone("Marimba Rise", R.raw.pc_marimba_rise, ToneKind.Ringtone, "PC set 3.1"),
@@ -74,6 +86,9 @@ val TONES = listOf(
     Tone("S7R-d Bolt Strike", R.raw.pc_bolt_strike, ToneKind.Alarm),
     Tone("S7R-d Rise", R.raw.s7rd_rise, ToneKind.Alarm),
 )
+
+/** Every S7R-d sound carries the S7RD name (also used as the file name when saved to the phone). */
+val TONES = BASE_TONES.map { it.copy(title = "S7RD " + it.title.removePrefix("S7RD").removePrefix("S7R-d").trim()) }
 
 object Sounds {
     private var player: MediaPlayer? = null

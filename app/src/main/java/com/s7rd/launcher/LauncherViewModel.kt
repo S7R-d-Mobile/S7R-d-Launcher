@@ -124,6 +124,11 @@ class LauncherViewModel(app: Application) : AndroidViewModel(app) {
 
     val dock = resolve(dockKeys)
     val home = resolve(homeKeys)
+    /** Home grid cells in order; null = an empty space the user left (icons can sit anywhere). */
+    val homeSlots: StateFlow<List<AppEntry?>> = combine(_apps, homeKeys) { apps, ks ->
+        val byKey = apps.associateBy { it.key }
+        ks.map { if (it == GAP) null else byKey[it] }.dropLastWhile { it == null }
+    }.stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())
     val recents = resolve(recentKeys)
 
     private val _todos = MutableStateFlow(readTodos())
@@ -192,7 +197,24 @@ class LauncherViewModel(app: Application) : AndroidViewModel(app) {
     fun dockFull() = dockKeys.value.size >= _settings.value.dockCount
 
     fun toggleDock(app: AppEntry) = toggle(KEY_DOCK, dockKeys, app, _settings.value.dockCount)
-    fun toggleHome(app: AppEntry) = toggle(KEY_HOME, homeKeys, app, 40)
+    fun toggleHome(app: AppEntry) {
+        val l = homeKeys.value.toMutableList()
+        val i = l.indexOf(app.key)
+        if (i >= 0) l[i] = GAP
+        else if (l.count { it != GAP } < 40) { val g = l.indexOf(GAP); if (g >= 0) l[g] = app.key else l += app.key }
+        val next = l.dropLastWhile { it == GAP }
+        writeList(KEY_HOME, next); homeKeys.value = next
+    }
+
+    /** Free placement: put the icon in cell [from] into cell [to]; whatever was there swaps places. */
+    fun moveSlot(from: Int, to: Int) {
+        if (from == to || from < 0 || to < 0) return
+        val l = homeKeys.value.toMutableList()
+        while (l.size <= maxOf(from, to)) l += GAP
+        val t = l[to]; l[to] = l[from]; l[from] = t
+        val next = l.dropLastWhile { it == GAP }
+        writeList(KEY_HOME, next); homeKeys.value = next
+    }
 
     /** Drag-to-arrange: move a home icon to another position (any direction in the grid). */
     fun moveHome(from: Int, to: Int) {
@@ -247,6 +269,7 @@ class LauncherViewModel(app: Application) : AndroidViewModel(app) {
     private companion object {
         const val KEY_DOCK = "pinned"
         const val KEY_HOME = "home"
+        const val GAP = "_"
         const val KEY_RECENTS = "recents"
         const val KEY_TODOS = "todos"
         const val KEY_ACCOUNTS = "accounts"
