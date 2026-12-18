@@ -66,7 +66,17 @@ fun CareScreen(onClose: () -> Unit) {
     var result by remember { mutableStateOf<String?>(null) }
     var cpu by remember { mutableStateOf<Float?>(com.s7rd.launcher.Meters.cpuLoad()) }
 
-    LaunchedEffect(Unit) { while (true) { delay(1500); if (job == null) { mem = DeviceCare.memory(ctx); battery = DeviceCare.battery(ctx); cpu = com.s7rd.launcher.Meters.cpuLoad() } } }
+    val ramHist = remember { mutableStateListOf<Float>() }
+    val cpuHist = remember { mutableStateListOf<Float>() }
+    LaunchedEffect(Unit) {
+        while (true) {
+            val m = DeviceCare.memory(ctx); val c = com.s7rd.launcher.Meters.cpuLoad()
+            ramHist += m.usedBytes.toFloat() / m.totalBytes.coerceAtLeast(1); cpuHist += c ?: 0f
+            if (ramHist.size > 60) ramHist.removeAt(0); if (cpuHist.size > 60) cpuHist.removeAt(0)
+            if (job == null) { mem = m; battery = DeviceCare.battery(ctx); cpu = c }
+            delay(1000)
+        }
+    }
 
     val memF = mem.usedBytes.toFloat() / mem.totalBytes.coerceAtLeast(1)
     val stoF = storage.usedBytes.toFloat() / storage.totalBytes.coerceAtLeast(1)
@@ -117,6 +127,7 @@ fun CareScreen(onClose: () -> Unit) {
         // Big animated health orb
         Box(Modifier.size(250.dp).padding(8.dp), contentAlignment = Alignment.Center) {
             CareOrb(running = job != null, score = animScore, lite = lite)
+            if (!lite) job?.let { CareFx(it) }
             AnimatedContent(job?.steps?.getOrNull(step) ?: "", transitionSpec = { fadeIn(tween(250)) togetherWith fadeOut(tween(150)) }, label = "step") { st ->
                 Column(horizontalAlignment = Alignment.CenterHorizontally) {
                     if (job != null) {
@@ -141,7 +152,9 @@ fun CareScreen(onClose: () -> Unit) {
             Gauge("CPU", cpu ?: 0f, cpu?.let { "${(it * 100).toInt()}%" } ?: "n/a")
         }
 
-        Spacer(Modifier.height(16.dp))
+        Spacer(Modifier.height(12.dp))
+        LiveGraph(ramHist, cpuHist)
+        Spacer(Modifier.height(12.dp))
         // Main actions
         val jobs = CareJob.entries
         jobs.chunked(2).forEach { row ->
@@ -238,5 +251,76 @@ private fun CareTile(icon: String, title: String, sub: String?, highlight: Boole
         Text(icon, fontSize = 24.sp)
         Text(title, color = Color.White, fontSize = 13.sp, fontWeight = FontWeight.Bold, textAlign = TextAlign.Center)
         sub?.let { Text(it, color = Color.White.copy(alpha = 0.7f), fontSize = 10.sp, textAlign = TextAlign.Center) }
+    }
+}
+
+
+/** Job-specific animation over the orb: rocket for Speed up, vortex for Clean up, frost for Cool down, all three for Full care. */
+@Composable
+private fun CareFx(job: CareJob) {
+    val inf = rememberInfiniteTransition(label = "fx")
+    val t by inf.animateFloat(0f, 1f, infiniteRepeatable(tween(1400, easing = LinearEasing)), label = "t")
+    val c = Purple
+    Canvas(Modifier.fillMaxSize()) {
+        val cx = size.width / 2; val cy = size.height / 2; val r = size.minDimension / 2
+        val boost = job == CareJob.Boost || job == CareJob.Full
+        val clean = job == CareJob.Clean || job == CareJob.Full
+        val cool = job == CareJob.Cool || job == CareJob.Full
+        if (boost) {
+            // rocket rising with exhaust particles
+            val y = cy + r * 0.5f - t * r * 1.1f
+            val body = androidx.compose.ui.graphics.Path().apply {
+                moveTo(cx, y - 26.dp.toPx()); lineTo(cx + 11.dp.toPx(), y + 4.dp.toPx()); lineTo(cx + 11.dp.toPx(), y + 18.dp.toPx())
+                lineTo(cx - 11.dp.toPx(), y + 18.dp.toPx()); lineTo(cx - 11.dp.toPx(), y + 4.dp.toPx()); close()
+            }
+            drawPath(body, Color.White)
+            drawCircle(c, 4.dp.toPx(), Offset(cx, y))
+            repeat(14) { i ->
+                val k = (t * 3 + i / 14f) % 1f
+                drawCircle(Color(0xFFFFB86B).copy(alpha = 1 - k), (5 - 4 * k).dp.toPx(), Offset(cx + kotlin.math.sin(i * 1.7f) * 8.dp.toPx() * k, y + 20.dp.toPx() + k * 60.dp.toPx()))
+            }
+        }
+        if (clean) {
+            // junk specks spiralling into the centre
+            repeat(28) { i ->
+                val k = (t + i / 28f) % 1f
+                val a = i * 0.9f + k * 9f
+                val rr = r * 0.85f * (1 - k)
+                drawCircle(PurpleLight.copy(alpha = 0.3f + 0.7f * (1 - k)), (2 + 3 * (1 - k)).dp.toPx(), Offset(cx + kotlin.math.cos(a) * rr, cy + kotlin.math.sin(a) * rr))
+            }
+        }
+        if (cool) {
+            // snowflakes falling across the orb
+            repeat(18) { i ->
+                val k = (t + i * 0.137f) % 1f
+                val x = cx + (((i * 53) % 100) / 100f - 0.5f) * r * 1.6f
+                val y = cy - r + k * r * 2
+                val s = (3 + i % 3).dp.toPx()
+                val col = Color(0xFFBDE7FF).copy(alpha = 0.9f * (1 - k * 0.6f))
+                drawLine(col, Offset(x - s, y), Offset(x + s, y), 1.5f); drawLine(col, Offset(x, y - s), Offset(x, y + s), 1.5f)
+                drawLine(col, Offset(x - s * 0.7f, y - s * 0.7f), Offset(x + s * 0.7f, y + s * 0.7f), 1.5f)
+            }
+        }
+    }
+}
+
+/** Live RAM and CPU lines (last minute). */
+@Composable
+private fun LiveGraph(ram: List<Float>, cpu: List<Float>) {
+    Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(18.dp)).background(Color(0x14FFFFFF)).padding(12.dp)) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text("Live", color = Color.White, fontWeight = FontWeight.Bold, fontSize = 13.sp, modifier = Modifier.weight(1f))
+            Text("● RAM  ", color = Purple, fontSize = 11.sp); Text("● CPU", color = Color(0xFF34D399), fontSize = 11.sp)
+        }
+        Canvas(Modifier.fillMaxWidth().height(70.dp).padding(top = 6.dp)) {
+            fun line(v: List<Float>, col: Color) {
+                if (v.size < 2) return
+                val p = androidx.compose.ui.graphics.Path()
+                v.forEachIndexed { i, f -> val x = size.width * i / 59f; val y = size.height * (1 - f.coerceIn(0f, 1f)); if (i == 0) p.moveTo(x, y) else p.lineTo(x, y) }
+                drawPath(p, col, style = Stroke(2.dp.toPx(), cap = StrokeCap.Round))
+            }
+            for (k in 1..3) drawLine(Color(0x14FFFFFF), Offset(0f, size.height * k / 4), Offset(size.width, size.height * k / 4), 1f)
+            line(ram, Purple); line(cpu, Color(0xFF34D399))
+        }
     }
 }

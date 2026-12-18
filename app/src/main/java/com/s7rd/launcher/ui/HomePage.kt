@@ -133,8 +133,9 @@ fun HomePage(
                     }
                 }
             }
-            .pointerInput(s.gDoubleTap) {
+            .pointerInput(s.gDoubleTap, s.gTap) {
                 detectTapGestures(
+                    onTap = { runGesture(s.gTap) },
                     onDoubleTap = { runGesture(s.gDoubleTap) },
                     onLongPress = { menu = true },
                 )
@@ -260,6 +261,10 @@ fun HomePage(
                             com.s7rd.launcher.Skin.Glass -> GlassHome(skinCtx, columns)
                             com.s7rd.launcher.Skin.Pure -> PureHome(skinCtx, columns)
                             com.s7rd.launcher.Skin.Term -> TermHome(skinCtx)
+                            com.s7rd.launcher.Skin.Cards -> CardsHome(skinCtx, columns)
+                            com.s7rd.launcher.Skin.Orbit -> OrbitHome(skinCtx)
+                            com.s7rd.launcher.Skin.Minimal -> MinimalHome(skinCtx)
+                            com.s7rd.launcher.Skin.Cockpit -> CockpitHome(skinCtx)
                             else -> DeskHome(skinCtx)
                         }
                     }

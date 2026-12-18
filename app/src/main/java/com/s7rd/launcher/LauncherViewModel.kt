@@ -181,6 +181,7 @@ class LauncherViewModel(app: Application) : AndroidViewModel(app) {
             counts.value = c; writeList(KEY_COUNTS, c.map { "${it.value}|${it.key}" })
             val next = (listOf(app.key) + recentKeys.value.filter { it != app.key }).take(MAX_RECENTS)
             writeList(KEY_RECENTS, next); recentKeys.value = next
+            ActivityLog.add(getApplication(), app.key)
         }
         return ok
     }

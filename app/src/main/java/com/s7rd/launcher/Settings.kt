@@ -47,10 +47,15 @@ enum class Skin(val label: String, val blurb: String) {
     Pure("Android-style", "At-a-glance, round icons, search bar"),
     Desk("Windows 11-style", "Desktop icons, taskbar and start menu"),
     Term("Linux terminal", "Hacker-style terminal: green on black, type commands"),
+    Cards("Glass Cards", "Clock, weather and meters on glass cards"),
+    Orbit("Orbit", "Your apps circling the S7R-d bolt"),
+    Minimal("Minimal Text", "Big clean words, no icons"),
+    Cockpit("HUD Cockpit", "Dashboard gauges around your apps"),
 }
 enum class LockMethod(val label: String) { Biometric("Fingerprint / face"), Pin("Number PIN"), Password("Letters password") }
 enum class PageEffect(val label: String) { Flat("Flat"), Cube("Cube"), Depth("Depth"), Zoom("Zoom"), Fade("Fade"), Flip("Flip") }
 enum class OpenAnim(val label: String) { Zoom("Zoom from icon"), Reveal("Circle reveal"), Off("Phone default") }
+enum class DrawerAnim(val label: String) { Slide("Slide"), Rise("From bottom"), Spin("Spin"), Float("Float"), Bubbles("Bubbles") }
 enum class LiteMode(val label: String) { Auto("Auto"), On("On"), Off("Off") }
 
 enum class SwipeDown(val label: String) { Notifications("Notifications"), QuickSettings("Quick settings"), Search("App search"), Nothing("Nothing") }
@@ -80,6 +85,8 @@ data class Settings(
     val externalPack: String? = null,
     val wallpaperScroll: Boolean = true,
     val showWeather: Boolean = true,
+    val gTap: GestureAction = GestureAction.Drawer,
+    val drawerAnim: DrawerAnim = DrawerAnim.Bubbles,
     val gDoubleTap: GestureAction = GestureAction.Search,
     val gSwipeUp: GestureAction = GestureAction.Drawer,
     val gSwipeDown: GestureAction = GestureAction.Notifications,
@@ -110,7 +117,7 @@ data class Settings(
         .putString("barStyle", barStyle.name).putString("drawerStyle", drawerStyle.name)
         .putString("drawerSort", drawerSort.name).putString("dockStyle", dockStyle.name).putInt("dockCount", dockCount)
         .putBoolean("dockLabels", dockLabels).putString("externalPack", externalPack).putBoolean("wallpaperScroll", wallpaperScroll)
-        .putBoolean("showWeather", showWeather).putString("gDoubleTap", gDoubleTap.name).putString("gSwipeUp", gSwipeUp.name)
+        .putBoolean("showWeather", showWeather).putString("gDoubleTap", gDoubleTap.name).putString("gTap", gTap.name).putString("drawerAnim", drawerAnim.name).putString("gSwipeUp", gSwipeUp.name)
         .putString("gSwipeDown", gSwipeDown.name).putString("gPinch", gPinch.name).putString("gTwoFingerDown", gTwoFingerDown.name)
         .putString("skin", skin.name).putString("liteMode", liteMode.name)
         .putString("lockMethod", lockMethod.name).putBoolean("lockBio", lockBio).putBoolean("lockSettings", lockSettings).putInt("relockSec", relockSec)
@@ -147,7 +154,8 @@ data class Settings(
                 externalPack = p.getString("externalPack", null),
                 wallpaperScroll = p.getBoolean("wallpaperScroll", d.wallpaperScroll),
                 showWeather = p.getBoolean("showWeather", d.showWeather),
-                gDoubleTap = ga(p, "gDoubleTap", d.gDoubleTap), gSwipeUp = ga(p, "gSwipeUp", d.gSwipeUp),
+                gDoubleTap = ga(p, "gDoubleTap", d.gDoubleTap), gTap = ga(p, "gTap", d.gTap),
+                drawerAnim = runCatching { DrawerAnim.valueOf(p.getString("drawerAnim", null)!!) }.getOrDefault(d.drawerAnim), gSwipeUp = ga(p, "gSwipeUp", d.gSwipeUp),
                 gSwipeDown = ga(p, "gSwipeDown", d.gSwipeDown), gPinch = ga(p, "gPinch", d.gPinch),
                 gTwoFingerDown = ga(p, "gTwoFingerDown", d.gTwoFingerDown),
                 skin = runCatching { Skin.valueOf(p.getString("skin", null)!!) }.getOrDefault(d.skin),
@@ -199,6 +207,10 @@ fun Settings.withSkin(k: Skin): Settings = when (k) {
     Skin.Pure -> copy(skin = k, iconPack = IconPack.System, iconShape = IconShape.Circle, clockStyle = ClockStyle.Minimal, barStyle = BarStyle.Clear, dockStyle = DockStyle.Floating, dockLabels = false, showLabels = true, dockCount = 5)
     Skin.Desk -> copy(skin = k, iconPack = IconPack.System, iconShape = IconShape.Rounded, barStyle = BarStyle.Solid, showLabels = true)
     Skin.Term -> copy(skin = k, iconPack = IconPack.Mono, iconShape = IconShape.Rounded, barStyle = BarStyle.Solid, accent = AccentColor.Green, showLabels = true)
+    Skin.Cards -> copy(skin = k, iconPack = IconPack.S7rd, iconShape = IconShape.Squircle, barStyle = BarStyle.Clear, dockStyle = DockStyle.Glass, showLabels = true)
+    Skin.Orbit -> copy(skin = k, iconPack = IconPack.S7rd, iconShape = IconShape.Circle, barStyle = BarStyle.Glow, dockStyle = DockStyle.Glass, showLabels = false)
+    Skin.Minimal -> copy(skin = k, iconPack = IconPack.Mono, iconShape = IconShape.Circle, barStyle = BarStyle.Clear, dockStyle = DockStyle.Floating, showLabels = false)
+    Skin.Cockpit -> copy(skin = k, iconPack = IconPack.S7rd, iconShape = IconShape.Rounded, barStyle = BarStyle.Glow, dockStyle = DockStyle.Glass, showLabels = true, accent = AccentColor.Cyan)
 }
 
 /** Lite mode: fewer animations and lighter icon memory for slow or low-RAM phones. */

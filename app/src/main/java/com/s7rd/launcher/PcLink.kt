@@ -35,6 +35,8 @@ import kotlin.coroutines.resume
 /** Pairing details parsed from the PC's QR code: s7rd://pair?v=1&h=ips&p=port&c=code&n=name&id=pcId */
 data class PairOffer(val ips: List<String>, val port: Int, val code: String?, val name: String, val pcId: String?)
 
+data class ScreenShare(val control: Boolean, val path: String, val w: Int, val h: Int)
+
 data class FoundPc(val name: String, val id: String, val port: Int, val ips: List<String>)
 
 data class PcState(
@@ -71,6 +73,41 @@ object PcLink {
     private val _ringing = MutableStateFlow(false)
     val ringing: StateFlow<Boolean> = _ringing.asStateFlow()
     /** Last clipboard text received from the PC. */
+    /** PC screen shared to this phone (null = not sharing). */
+    private val _screen = MutableStateFlow<ScreenShare?>(null)
+    val screen: StateFlow<ScreenShare?> = _screen.asStateFlow()
+    fun screenClosed() { _screen.value = null; send(JSONObject().put("t", "screenStop")) }
+    fun pcInput(kind: String, vararg f: Pair<String, Any>) = send(JSONObject().put("t", "pcInput").put("kind", kind).apply { f.forEach { (k, v) -> put(k, v) } })
+
+    /** Opens the MJPEG stream; calls [onFrame] with each decoded JPEG until cancelled or the PC stops. */
+    fun streamScreen(path: String, fps: Int, width: Int, onFrame: (android.graphics.Bitmap) -> Unit): Boolean {
+        val tok = token ?: return false
+        val ip = lastIp ?: return false
+        val url = HttpUrl.Builder().scheme("http").host(ip).port(port).encodedPath(path)
+            .addQueryParameter("id", deviceId).addQueryParameter("token", tok)
+            .addQueryParameter("fps", fps.toString()).addQueryParameter("w", width.toString()).addQueryParameter("q", "65").build()
+        val call = http.newBuilder().readTimeout(15, TimeUnit.SECONDS).build().newCall(Request.Builder().url(url).build())
+        streamCall = call
+        return runCatching {
+            call.execute().use { r ->
+                if (!r.isSuccessful) return false
+                val src = r.body!!.source()
+                var len = -1
+                while (!call.isCanceled()) {
+                    val line = src.readUtf8Line() ?: break
+                    if (line.startsWith("Content-Length", ignoreCase = true)) len = line.substringAfter(':').trim().toIntOrNull() ?: -1
+                    else if (line.isEmpty() && len > 0) {
+                        val bytes = src.readByteArray(len.toLong()); len = -1
+                        android.graphics.BitmapFactory.decodeByteArray(bytes, 0, bytes.size)?.let(onFrame)
+                    }
+                }
+            }
+            true
+        }.getOrDefault(false)
+    }
+    private var streamCall: Call? = null
+    fun stopStream() { streamCall?.cancel(); streamCall = null }
+
     private val _lastClip = MutableStateFlow<String?>(null)
     val lastClip: StateFlow<String?> = _lastClip.asStateFlow()
     /** Follow the PC's accent colour (theme sync). */
@@ -282,6 +319,9 @@ object PcLink {
                 toast("Copied from PC")
             }
             "toast" -> main.post { toast(listOf(j.optString("title"), j.optString("text")).filter { it.isNotBlank() }.joinToString(": ")) }
+            "screen" -> {
+                _screen.value = if (j.optBoolean("on")) ScreenShare(j.optBoolean("control"), j.optString("path", "/screen.mjpg"), j.optInt("w", 1920), j.optInt("h", 1080)) else null
+            }
             else -> Hub.handle(app, j, text)
         }
     }

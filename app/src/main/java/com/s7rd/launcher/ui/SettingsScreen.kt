@@ -283,6 +283,10 @@ fun SettingsScreen(vm: LauncherViewModel, onClose: () -> Unit, onOpenLink: () ->
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     com.s7rd.launcher.OpenAnim.entries.forEach { e -> FilterChip(selected = s.openAnim == e, onClick = { set { it.copy(openAnim = e) } }, label = { Text(e.label) }) }
                 }
+                Text("Opening the app list", color = Color.White, fontSize = 14.sp, modifier = Modifier.padding(top = 6.dp))
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    com.s7rd.launcher.DrawerAnim.entries.forEach { e -> FilterChip(selected = s.drawerAnim == e, onClick = { set { it.copy(drawerAnim = e) } }, label = { Text(e.label) }) }
+                }
                 SwitchRow("Glow behind icons", s.iconGlow) { v -> set { it.copy(iconGlow = v) } }
                 SwitchRow("S7RD animation when you unlock the phone", s.unlockIntro) { v -> set { it.copy(unlockIntro = v) } }
                 TextButton(onClick = { com.s7rd.launcher.ui.Intro.request() }) { Text("▶ Play it now") }
@@ -454,6 +458,7 @@ fun SettingsScreen(vm: LauncherViewModel, onClose: () -> Unit, onOpenLink: () ->
                 SwitchRow("Haptic feedback", s.haptics) { v -> set { it.copy(haptics = v) } }
                 SwitchRow("Wallpaper scrolls between pages", s.wallpaperScroll) { v -> set { it.copy(wallpaperScroll = v) } }
                 Text("Gesture shortcuts", color = Color.White, fontSize = 14.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(top = 8.dp))
+                GesturePicker("Tap empty space", s.gTap) { a -> set { it.copy(gTap = a) } }
                 GesturePicker("Double-tap", s.gDoubleTap) { a -> set { it.copy(gDoubleTap = a) } }
                 GesturePicker("Swipe up", s.gSwipeUp) { a -> set { it.copy(gSwipeUp = a) } }
                 GesturePicker("Swipe down", s.gSwipeDown) { a -> set { it.copy(gSwipeDown = a) } }
@@ -704,7 +709,7 @@ fun SettingsScreen(vm: LauncherViewModel, onClose: () -> Unit, onOpenLink: () ->
         item {
             Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
                 Wordmark(size = 18)
-                Text("BUILT DIFFERENT · v2.4", color = Purple, fontSize = 10.sp, letterSpacing = 4.sp, fontWeight = FontWeight.Black)
+                Text("BUILT DIFFERENT · v2.5", color = Purple, fontSize = 10.sp, letterSpacing = 4.sp, fontWeight = FontWeight.Black)
             }
         }
     }

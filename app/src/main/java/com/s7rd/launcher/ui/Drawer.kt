@@ -1,5 +1,7 @@
 package com.s7rd.launcher.ui
 
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.foundation.lazy.grid.itemsIndexed
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.core.spring
 
@@ -180,8 +182,8 @@ fun AppDrawer(
                 if (letter.isNotEmpty()) item(key = "h-$letter", span = { GridItemSpan(maxLineSpan) }) {
                     Text(letter, color = Purple, fontWeight = FontWeight.Black, fontSize = 14.sp, modifier = Modifier.padding(start = 10.dp, top = 10.dp, bottom = 2.dp))
                 }
-                items(list, key = { it.key }) { app ->
-                    Box(Modifier.animateItem(fadeInSpec = tween(160), placementSpec = spring(dampingRatio = 0.8f, stiffness = 500f), fadeOutSpec = tween(120))) {
+                itemsIndexed(list, key = { _, a -> a.key }) { idx, app ->
+                    Box(Modifier.animateItem(fadeInSpec = tween(160), placementSpec = spring(dampingRatio = 0.8f, stiffness = 500f), fadeOutSpec = tween(120)).drawerItemFx(idx)) {
                     Box(contentAlignment = if (s.drawerStyle == com.s7rd.launcher.DrawerStyle.List) Alignment.CenterStart else Alignment.Center) {
                         AppTile(app, s, true, { query = ""; onLaunch(app) }, vm = vm, row = s.drawerStyle == com.s7rd.launcher.DrawerStyle.List) { close ->
                             DropdownMenuItem(text = { Text(if (vm.onHome(app)) "Remove from home" else "Add to home") }, onClick = { close(); vm.toggleHome(app) })
@@ -228,5 +230,29 @@ fun categoryOf(app: AppEntry): String {
             listOf("maps", "uber", "careem", "news", "travel").any { it in p } -> "Travel & news"
             else -> "Tools"
         }
+    }
+}
+
+
+/** How the app list is opening right now (style + progress 0..1). */
+data class DrawerFx(val anim: com.s7rd.launcher.DrawerAnim, val p: Float)
+val LocalDrawerFx = androidx.compose.runtime.staticCompositionLocalOf { DrawerFx(com.s7rd.launcher.DrawerAnim.Slide, 1f) }
+
+/** Bubbles: each icon pops up one after another from below; Float: icons drift in at slightly different speeds. */
+@Composable
+fun Modifier.drawerItemFx(index: Int): Modifier {
+    val fx = LocalDrawerFx.current
+    if (fx.p >= 1f) return this
+    return when (fx.anim) {
+        com.s7rd.launcher.DrawerAnim.Bubbles -> this.graphicsLayer {
+            val delay = (index.coerceAtMost(24)) * 0.025f
+            val k = ((fx.p - delay) / (1f - 0.6f)).coerceIn(0f, 1f)
+            val pop = if (k < 0.7f) k / 0.7f * 1.15f else 1.15f - (k - 0.7f) / 0.3f * 0.15f
+            scaleX = pop; scaleY = pop; alpha = k.coerceAtMost(1f); translationY = (1 - k) * 260f
+        }
+        com.s7rd.launcher.DrawerAnim.Float -> this.graphicsLayer {
+            val k = fx.p; translationY = (1 - k) * (60f + (index % 5) * 30f); alpha = k
+        }
+        else -> this
     }
 }

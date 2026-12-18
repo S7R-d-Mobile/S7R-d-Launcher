@@ -1,5 +1,6 @@
 package com.s7rd.launcher.ui
 
+import androidx.compose.animation.core.animateFloat
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.fadeIn
@@ -140,11 +141,32 @@ fun LauncherRoot(vm: LauncherViewModel, homePressed: Flow<Unit>) {
                 }
               }
             }
+            val dAnim = if (lite) com.s7rd.launcher.DrawerAnim.Slide else settings.drawerAnim
             AnimatedVisibility(
                 visible = drawerOpen,
-                enter = if (lite) fadeIn(fast) else slideInVertically(fastI) { it / 6 } + fadeIn(fast),
-                exit = if (lite) fadeOut(fast) else slideOutVertically(fastI) { it / 6 } + fadeOut(fast),
+                enter = when (dAnim) {
+                    com.s7rd.launcher.DrawerAnim.Slide -> if (lite) fadeIn(fast) else slideInVertically(fastI) { it / 6 } + fadeIn(fast)
+                    com.s7rd.launcher.DrawerAnim.Rise -> slideInVertically(androidx.compose.animation.core.tween(260, easing = androidx.compose.animation.core.FastOutSlowInEasing)) { it }
+                    else -> fadeIn(androidx.compose.animation.core.tween(200))
+                },
+                exit = when (dAnim) {
+                    com.s7rd.launcher.DrawerAnim.Rise -> slideOutVertically(androidx.compose.animation.core.tween(200)) { it }
+                    com.s7rd.launcher.DrawerAnim.Slide -> if (lite) fadeOut(fast) else slideOutVertically(fastI) { it / 6 } + fadeOut(fast)
+                    else -> fadeOut(androidx.compose.animation.core.tween(160))
+                },
             ) {
+              val dp by transition.animateFloat(
+                  transitionSpec = { if (dAnim == com.s7rd.launcher.DrawerAnim.Bubbles) androidx.compose.animation.core.tween(520) else androidx.compose.animation.core.spring(0.7f, 300f) },
+                  label = "drawerFx",
+              ) { if (it == androidx.compose.animation.EnterExitState.Visible) 1f else 0f }
+              androidx.compose.runtime.CompositionLocalProvider(LocalDrawerFx provides DrawerFx(dAnim, dp)) {
+              androidx.compose.foundation.layout.Box(Modifier.graphicsLayer {
+                  when (dAnim) {
+                      com.s7rd.launcher.DrawerAnim.Spin -> { val k = dp; rotationZ = (1 - k) * -120f; scaleX = 0.4f + 0.6f * k; scaleY = 0.4f + 0.6f * k }
+                      com.s7rd.launcher.DrawerAnim.Float -> { translationY = (1 - dp) * 160f; rotationX = (1 - dp) * 18f; cameraDistance = 12f * density; scaleX = 0.92f + 0.08f * dp; scaleY = 0.92f + 0.08f * dp }
+                      else -> Unit
+                  }
+              }) {
                 AppDrawer(
                     vm = vm,
                     focusSearch = drawerFocusSearch,
@@ -156,6 +178,8 @@ fun LauncherRoot(vm: LauncherViewModel, homePressed: Flow<Unit>) {
                     onCall = { n -> msgTo = n; tool = "dialer" },
                     onOpenChats = { tool = "chats" },
                 )
+              }
+              }
             }
             AnimatedVisibility(
                 visible = settingsOpen && (!settings.lockSettings || settingsUnlocked),
@@ -182,11 +206,14 @@ fun LauncherRoot(vm: LauncherViewModel, homePressed: Flow<Unit>) {
                     "chats" -> ChatsScreen(vm, onClose = { tool = null })
                     "widgets" -> WidgetPicker(onClose = { tool = null })
                     "care" -> CareScreen(onClose = { tool = null })
+                    "network" -> NetworkScreen(onClose = { tool = null })
+                    "activity" -> ActivityScreen(vm, onClose = { tool = null })
                     "qr" -> QrScreen(onClose = { tool = null }, onOpenLink = { tool = null; linkOpen = true })
                 }
             }
             SystemBars(settings.barStyle)
             RingOverlay()
+            PcScreenOverlay()
             IntroOverlay(settings.unlockIntro, lite) { scope.launch { if (pager.currentPage != homePage) pager.scrollToPage(homePage) } }
             val lockReq by com.s7rd.launcher.AppLock.pending.collectAsStateWithLifecycle()
             lockReq?.let { LockScreen(it) }

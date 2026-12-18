@@ -78,4 +78,10 @@ class ScreenshotTest {
         }
     } }
     @Test fun intro() { vm(); com.s7rd.launcher.ui.Intro.request(); shot("unlock_intro") { com.s7rd.launcher.ui.IntroOverlay(true, true) {} } }
+    @Test fun skinCards() { val v = vm(); v.updateSettings { it.withSkin(Skin.Cards) }; shot("skin_glass_cards") { HomePage(v, {}, {}, {}) } }
+    @Test fun skinOrbit() { val v = vm(); v.updateSettings { it.withSkin(Skin.Orbit) }; shot("skin_orbit") { HomePage(v, {}, {}, {}) } }
+    @Test fun skinMinimal() { val v = vm(); v.updateSettings { it.withSkin(Skin.Minimal) }; shot("skin_minimal") { HomePage(v, {}, {}, {}) } }
+    @Test fun skinCockpit() { val v = vm(); v.updateSettings { it.withSkin(Skin.Cockpit) }; shot("skin_cockpit") { HomePage(v, {}, {}, {}) } }
+    @Test fun netPage() { vm(); shot("network") { com.s7rd.launcher.ui.NetworkScreen {} } }
+    @Test fun activityPage() { val v = vm(); shot("activity") { com.s7rd.launcher.ui.ActivityScreen(v) {} } }
 }

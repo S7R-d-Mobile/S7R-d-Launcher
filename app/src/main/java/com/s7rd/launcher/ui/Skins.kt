@@ -55,23 +55,23 @@ fun rememberNow(stepMs: Long = 15_000): Date {
 }
 
 @Composable
-private fun rememberWeather(): WeatherNow? {
+internal fun rememberWeather(): WeatherNow? {
     val ctx = androidx.compose.ui.platform.LocalContext.current
     val s by produceState<WeatherNow?>(null) { while (true) { value = Weather.now(ctx); delay(20 * 60_000L) } }
     return s
 }
 
-private fun fmt(p: String, d: Date) = SimpleDateFormat(p, Locale.getDefault()).format(d)
+internal fun fmt(p: String, d: Date) = SimpleDateFormat(p, Locale.getDefault()).format(d)
 
 /** The apps a skin shows on its main grid: your home apps, or (if none yet) your first apps. */
 @Composable
-private fun gridApps(c: SkinCtx, max: Int): List<AppEntry> {
+internal fun gridApps(c: SkinCtx, max: Int): List<AppEntry> {
     val all by c.vm.apps.collectAsStateWithLifecycle()
     return c.home.ifEmpty { all.take(max) }
 }
 
 @Composable
-private fun SkinTile(c: SkinCtx, app: AppEntry, label: Boolean, labelColor: Color = Color.White) {
+internal fun SkinTile(c: SkinCtx, app: AppEntry, label: Boolean, labelColor: Color = Color.White) {
     AppTile(app, c.s, label, { c.onLaunch(app) }, labelColor = labelColor, vm = c.vm) { close ->
         DropdownMenuItem(text = { Text(if (c.vm.onHome(app)) "Remove from home" else "Add to home") }, onClick = { close(); c.vm.toggleHome(app) })
         DropdownMenuItem(text = { Text(if (c.vm.inDock(app)) "Remove from dock" else "Add to dock") },
@@ -81,7 +81,7 @@ private fun SkinTile(c: SkinCtx, app: AppEntry, label: Boolean, labelColor: Colo
 }
 
 @Composable
-private fun AppGrid(c: SkinCtx, apps: List<AppEntry>, columns: Int, modifier: Modifier = Modifier, rowGap: Int = 14) {
+internal fun AppGrid(c: SkinCtx, apps: List<AppEntry>, columns: Int, modifier: Modifier = Modifier, rowGap: Int = 14) {
     Column(modifier, verticalArrangement = Arrangement.spacedBy(rowGap.dp)) {
         apps.chunked(columns).forEach { row ->
             Row(Modifier.fillMaxWidth()) {
@@ -92,8 +92,8 @@ private fun AppGrid(c: SkinCtx, apps: List<AppEntry>, columns: Int, modifier: Mo
     }
 }
 
-private val Frost = Color(0x40FFFFFF)
-private val FrostEdge = Color(0x33FFFFFF)
+internal val Frost = Color(0x40FFFFFF)
+internal val FrostEdge = Color(0x33FFFFFF)
 
 // ───────────────────────── iPhone-style ─────────────────────────
 @Composable
