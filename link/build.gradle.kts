@@ -13,8 +13,8 @@ android {
         applicationId = "com.s7rd.link"
         minSdk = 26
         targetSdk = 35
-        versionCode = 2
-        versionName = "1.1"
+        versionCode = 3
+        versionName = "1.2"
     }
     val ksFile = rootProject.file("keystore.properties")
     signingConfigs {

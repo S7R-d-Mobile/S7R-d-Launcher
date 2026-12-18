@@ -61,10 +61,10 @@ object Phone {
     }
 
     @SuppressLint("MissingPermission")
-    fun sendSms(ctx: Context, to: String, text: String, thread: String?) {
+    fun sendSms(ctx: Context, to: String, text: String, thread: String?, subId: Int = -1) {
         if (!Link.enabled(ctx, "sms") || !Link.has(ctx, Manifest.permission.SEND_SMS) || to.isBlank() || text.isBlank()) return
         runCatching {
-            val sm = if (Build.VERSION.SDK_INT >= 31) ctx.getSystemService(SmsManager::class.java) else @Suppress("DEPRECATION") SmsManager.getDefault()
+            val sm = SimCards.smsManager(ctx, subId)
             sm.sendMultipartTextMessage(to, null, sm.divideMessage(text), null, null)
         }
         // The phone writes the sent message a moment later; then refresh the PC's view.
@@ -125,9 +125,11 @@ class CmdReceiver : BroadcastReceiver() {
             "mediaCmd" -> if (Link.enabled(ctx, "notifs")) ns?.mediaCmd(j.optString("cmd"))
             "getThreads" -> async { Link.send(ctx, Phone.threads(ctx)) }
             "getMessages" -> async { Link.send(ctx, Phone.messages(ctx, j.optString("thread"))) }
-            "sendSms" -> Phone.sendSms(ctx, j.optString("to"), j.optString("text"), j.optString("thread").ifBlank { null })
+            "sendSms" -> Phone.sendSms(ctx, j.optString("to"), j.optString("text"), j.optString("thread").ifBlank { null }, j.optInt("sim", -1))
             "getCallLog" -> async { Link.send(ctx, Phone.callLog(ctx)) }
-            "dial" -> Phone.dial(ctx, j.optString("number"))
+            "dial" -> if (j.has("sim")) SimCards.dial(ctx, j.optString("number"), j.optInt("sim", -1)) else Phone.dial(ctx, j.optString("number"))
+            "getSims" -> async { SimCards.list(ctx)?.let { Link.send(ctx, it) } }
+            "ussd" -> SimCards.ussd(ctx, j.optString("code"), j.optInt("sim", -1))
             "callAction" -> Phone.callAction(ctx, j.optString("action"))
         }
     }
@@ -147,7 +149,8 @@ class SmsReceiver : BroadcastReceiver() {
         val body = parts.joinToString("") { it.messageBody ?: "" }
         val time = parts[0].timestampMillis
         val thread = runCatching { Telephony.Threads.getOrCreateThreadId(ctx, addr).toString() }.getOrDefault("")
-        Link.send(ctx, JSONObject().put("t", "sms").put("item", JSONObject().put("id", "new-$time").put("thread", thread).put("address", addr)
+        val sim = i.getIntExtra("android.telephony.extra.SUBSCRIPTION_INDEX", i.getIntExtra("subscription", -1))
+        Link.send(ctx, JSONObject().put("t", "sms").put("item", JSONObject().put("id", "new-$time").put("thread", thread).put("address", addr).put("sim", sim)
             .put("name", Link.contactName(ctx, addr) ?: addr).put("body", body).put("time", time).put("type", "in")))
     }
 }

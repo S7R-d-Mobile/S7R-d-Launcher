@@ -38,6 +38,10 @@ object Hub {
     private val companionCmds = setOf("getNotifs", "getThreads", "getMessages", "getCallLog", "notifDismiss", "notifReply",
         "sendSms", "callAction", "mediaCmd", "getMedia")
 
+    /** True when S7R-d Link (full) is installed and the user allowed it to make calls (needed for SIM choice and USSD). */
+    fun companionCanPhone(ctx: Context) = companionInstalled(ctx) &&
+        ctx.packageManager.checkPermission(Manifest.permission.CALL_PHONE, COMPANION) == PackageManager.PERMISSION_GRANTED
+
     fun companionInstalled(ctx: Context) = runCatching { ctx.packageManager.getPackageInfo(COMPANION, 0); true }.getOrDefault(false)
 
     fun photosAllowed(ctx: Context) = ContextCompat.checkSelfPermission(ctx,
@@ -55,6 +59,9 @@ object Hub {
             "getPhotos" -> PcLink.io { PcLink.send(photos(ctx, j.optInt("limit", 60).coerceIn(1, 200))) }
             "sendPhoto" -> PcLink.io { sendPhoto(ctx, j.optLong("id")) }
             "file" -> PcLink.io { download(ctx, j.optString("name"), j.optString("url")) }
+            "getSims" -> { PcLink.send(Sims.basic(ctx)); if (companionCanPhone(ctx)) toCompanion(ctx, raw) }
+            "ussd" -> if (companionCanPhone(ctx)) toCompanion(ctx, raw) else PcLink.send(Sims.ussdOnPhone(ctx, j.optString("code")))
+            "openSettings" -> Sims.openSettings(ctx, j.optString("which"))
             "dial" -> {
                 if (companionInstalled(ctx)) toCompanion(ctx, raw)
                 else runCatching { ctx.startActivity(Intent(Intent.ACTION_DIAL, Uri.parse("tel:" + Uri.encode(j.optString("number")))).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
@@ -70,6 +77,7 @@ object Hub {
     fun onConnected(ctx: Context) {
         PcLink.send(status(ctx))
         if (companionInstalled(ctx)) toCompanion(ctx, """{"t":"getMedia"}""")
+        PcLink.io { Sims.watch(ctx, { PcLink.isConnected() }) { if (companionCanPhone(ctx)) toCompanion(ctx, """{"t":"getSims"}""") } }
     }
 
     private fun toCompanion(ctx: Context, json: String) {

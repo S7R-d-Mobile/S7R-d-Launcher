@@ -316,7 +316,7 @@ object PcLink {
                 val t = j.optString("text")
                 app.getSystemService(ClipboardManager::class.java).setPrimaryClip(ClipData.newPlainText("From PC", t))
                 _lastClip.value = t
-                toast("Copied from PC")
+                if (!j.optBoolean("auto")) toast("Copied from PC")
             }
             "toast" -> main.post { toast(listOf(j.optString("title"), j.optString("text")).filter { it.isNotBlank() }.joinToString(": ")) }
             "screen" -> {
@@ -361,6 +361,7 @@ object PcLink {
         }.getOrDefault(false)
     }
 
+    fun isConnected() = _status.value == LinkStatus.Connected
     fun send(j: JSONObject): Boolean = socket?.takeIf { _status.value == LinkStatus.Connected }?.send(j.toString()) == true
 
     fun cmd(name: String, vararg extra: Pair<String, Any>) =
