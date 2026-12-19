@@ -1,5 +1,7 @@
 package com.s7rd.launcher.ui
 
+import androidx.compose.foundation.gestures.detectHorizontalDragGestures
+import androidx.compose.animation.togetherWith
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.foundation.lazy.grid.itemsIndexed
 import androidx.compose.animation.core.tween
@@ -75,6 +77,7 @@ fun AppDrawer(
             ?.takeIf { it !is com.s7rd.launcher.Command.OpenApp || query.trim().contains(' ') }
     }
     var cat by rememberSaveable { mutableStateOf("All") }
+    var swipeDir by remember { mutableIntStateOf(0) }
     val counts by vm.counts.collectAsStateWithLifecycle()
     val keyboard = LocalSoftwareKeyboardController.current
     val focus = remember { FocusRequester() }
@@ -84,7 +87,7 @@ fun AppDrawer(
         val q = query.trim()
         val inCat = apps.filter { cat == "All" || categoryOf(it) == cat }
         if (q.isEmpty()) (if (s.drawerSort == com.s7rd.launcher.DrawerSort.MostUsed) inCat.sortedByDescending { counts[it.key] ?: 0 } else inCat)
-        else apps.filter { it.label.contains(q, ignoreCase = true) || it.packageName.contains(q, ignoreCase = true) }
+        else inCat.filter { it.label.contains(q, ignoreCase = true) || it.packageName.contains(q, ignoreCase = true) }
             .sortedBy { if (it.label.startsWith(q, ignoreCase = true)) 0 else 1 }
     }
     val grouped = remember(filtered, query, s.drawerSort) {
@@ -139,7 +142,7 @@ fun AppDrawer(
         androidx.compose.foundation.lazy.LazyRow(horizontalArrangement = Arrangement.spacedBy(6.dp), modifier = Modifier.padding(bottom = 4.dp)) {
             items(cats.size) { i ->
                 val c = cats[i]
-                FilterChip(selected = cat == c, onClick = { cat = c }, label = { Text(c) })
+                FilterChip(selected = cat == c, onClick = { swipeDir = if (i > cats.indexOf(cat)) 1 else -1; cat = c }, label = { Text(c) })
             }
             item {
                 FilterChip(selected = s.drawerSort == com.s7rd.launcher.DrawerSort.MostUsed, onClick = {
@@ -173,6 +176,24 @@ fun AppDrawer(
             }
         }
 
+        // Swipe left / right on the apps to move between categories (works while searching too).
+        val catIdx = cats.indexOf(cat).coerceAtLeast(0)
+        val swipe = Modifier.pointerInput(cats, cat) {
+            var dx = 0f
+            detectHorizontalDragGestures(onDragStart = { dx = 0f }, onDragEnd = {
+                if (dx < -110f && catIdx < cats.size - 1) { swipeDir = 1; cat = cats[catIdx + 1] }
+                else if (dx > 110f && catIdx > 0) { swipeDir = -1; cat = cats[catIdx - 1] }
+            }) { _, d -> dx += d }
+        }
+        Row(Modifier.fillMaxWidth().padding(bottom = 2.dp), horizontalArrangement = Arrangement.Center) {
+            cats.forEachIndexed { i, _ -> Box(Modifier.padding(horizontal = 2.dp).size(if (i == catIdx) 14.dp else 5.dp, 5.dp).clip(RoundedCornerShape(3.dp)).background(if (i == catIdx) Purple else Color.White.copy(alpha = 0.3f))) }
+        }
+        androidx.compose.animation.AnimatedContent(cat, modifier = Modifier.fillMaxSize().then(swipe), label = "cat",
+            transitionSpec = {
+                val d = if (swipeDir >= 0) 1 else -1
+                (androidx.compose.animation.slideInHorizontally(tween(220)) { it * d / 3 } + androidx.compose.animation.fadeIn(tween(200))) togetherWith
+                    (androidx.compose.animation.slideOutHorizontally(tween(180)) { -it * d / 3 } + androidx.compose.animation.fadeOut(tween(150)))
+            }) { _ ->
         LazyVerticalGrid(
             columns = if (s.drawerStyle == com.s7rd.launcher.DrawerStyle.List) GridCells.Fixed(1) else GridCells.Adaptive(minSize = (s.iconSize + 30).dp),
             modifier = Modifier.fillMaxSize().nestedScroll(pullToClose),
@@ -207,6 +228,7 @@ fun AppDrawer(
                     }
                 }
             }
+        }
         }
     }
 }

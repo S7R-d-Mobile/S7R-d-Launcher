@@ -94,4 +94,12 @@ class ScreenshotTest {
             com.s7rd.launcher.ui.SegmentClock("12:34:56", 56f)
         }
     } }
+    @Test fun clocks3d() { vm(); shot("clocks_3d") {
+        androidx.compose.foundation.layout.Column(Modifier.background(androidx.compose.ui.graphics.Color(0xFF0B0716))) {
+            com.s7rd.launcher.ui.Clock3DView(true, androidx.compose.ui.unit.Dp(300f), false)
+            com.s7rd.launcher.ui.Clock3DView(false, androidx.compose.ui.unit.Dp(220f), false)
+        }
+    } }
+    @Test fun phoneApp() { vm(); shot("phone_app") { com.s7rd.launcher.ui.PhoneApp("", {}, {}) } }
+    @Test fun messagesApp() { vm(); shot("messages_app") { com.s7rd.launcher.ui.MessagesApp("", {}) } }
 }

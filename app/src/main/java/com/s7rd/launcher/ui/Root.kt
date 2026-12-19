@@ -44,11 +44,17 @@ fun LauncherRoot(vm: LauncherViewModel, homePressed: Flow<Unit>) {
     }
     var linkOpen by rememberSaveable { mutableStateOf(false) }
     var tool by rememberSaveable { mutableStateOf<String?>(null) }
+    LaunchedEffect(Unit) { vm.openTool.collect { tool = it } }
     var msgTo by rememberSaveable { mutableStateOf("") }
     val scope0 = rememberCoroutineScope()
     var pagerRef: androidx.compose.foundation.pager.PagerState? = null
     val feedPage = if (!settings.showFeed) -1 else if (settings.feedRight) 1 else 0
-    val openTool: (String) -> Unit = { t -> if (t == "feed") { if (feedPage >= 0) scope0.launch { pagerRef?.animateScrollToPage(feedPage) } } else tool = t }
+    var sideOpenReq by remember { mutableIntStateOf(0) }
+    val openTool: (String) -> Unit = { t -> when (t) {
+        "feed" -> if (feedPage >= 0) scope0.launch { pagerRef?.animateScrollToPage(feedPage) } else Unit
+        "side" -> sideOpenReq++
+        else -> tool = t
+    } }
     var drawerFocusSearch by remember { mutableStateOf(false) }
     val pages = if (settings.showFeed) 2 else 1
     val homePage = if (settings.showFeed && settings.feedRight) 0 else pages - 1
@@ -141,6 +147,7 @@ fun LauncherRoot(vm: LauncherViewModel, homePressed: Flow<Unit>) {
                 }
               }
             }
+            SidePanel(vm, settings.sidePanel, visible = !covered, openRequest = sideOpenReq, onTool = openTool, onLaunch = launch, onSettings = { settingsOpen = true })
             val dAnim = if (lite) com.s7rd.launcher.DrawerAnim.Slide else settings.drawerAnim
             AnimatedVisibility(
                 visible = drawerOpen,
@@ -201,8 +208,8 @@ fun LauncherRoot(vm: LauncherViewModel, homePressed: Flow<Unit>) {
                 exit = if (lite) fadeOut(fast) else slideOutVertically(fastI) { it / 6 } + fadeOut(fast),
             ) {
                 when (tool) {
-                    "dialer" -> DialerPad(initial = msgTo, onClose = { tool = null; msgTo = "" }, onMessage = { n -> msgTo = n; tool = "messages" })
-                    "messages" -> MessagePad(msgTo, onClose = { tool = null; msgTo = "" })
+                    "dialer" -> PhoneApp(initial = msgTo, onClose = { tool = null; msgTo = "" }, onMessage = { n -> msgTo = n; tool = "messages" })
+                    "messages" -> MessagesApp(msgTo, onClose = { tool = null; msgTo = "" })
                     "chats" -> ChatsScreen(vm, onClose = { tool = null })
                     "widgets" -> WidgetPicker(onClose = { tool = null })
                     "care" -> CareScreen(onClose = { tool = null })

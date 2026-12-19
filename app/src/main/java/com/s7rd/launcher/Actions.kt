@@ -14,6 +14,10 @@ import android.provider.Settings as SysSettings
 import android.widget.Toast
 
 /** Bundled S7R-d wallpapers in assets/wallpapers. */
+/** Bundled wallpapers plus any personal "Me_" designs found in the APK's assets. */
+fun allWallpapers(ctx: Context): List<String> =
+    (runCatching { ctx.assets.list("wallpapers")!!.filter { it.startsWith("Me_") }.map { it.removeSuffix(".jpg") }.sorted() }.getOrDefault(emptyList())) + BUNDLED_WALLPAPERS
+
 val BUNDLED_WALLPAPERS = listOf("Hero", "Aurora", "Bolt", "GridHorizon", "NeonBeams",
     "AmoledInk", "AuroraRibbons", "Bokeh", "BoltStorm", "Circuit", "Facets", "Galaxy", "GlassBlobs", "HalftoneWave", "HexLattice", "LightBeams", "LiquidGradient", "Nebula", "NeonWaves", "NightRidges", "Orbits", "RadarRings", "SynthSunset", "Topographic", "WarpSpeed",
     "SynthSun", "DigitalRain", "LiquidChrome", "NeonRings", "DataStream", "Constellation", "Plasma", "SpiralGalaxy", "EqualizerCity", "MeshSilk",

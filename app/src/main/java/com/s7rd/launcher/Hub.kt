@@ -42,6 +42,15 @@ object Hub {
     fun companionCanPhone(ctx: Context) = companionInstalled(ctx) &&
         ctx.packageManager.checkPermission(Manifest.permission.CALL_PHONE, COMPANION) == PackageManager.PERMISSION_GRANTED
 
+    /** Events from S7R-d Link, also used by the launcher's own Phone and Messages screens. */
+    val events = kotlinx.coroutines.flow.MutableSharedFlow<JSONObject>(extraBufferCapacity = 64)
+    /** Ask S7R-d Link for data (same commands the PC uses). Returns false if Link isn't installed. */
+    fun request(ctx: Context, j: JSONObject): Boolean { if (!companionInstalled(ctx)) return false; toCompanion(ctx, j.toString()); return true }
+    fun companionHasSms(ctx: Context) = companionInstalled(ctx) &&
+        ctx.packageManager.checkPermission(Manifest.permission.READ_SMS, COMPANION) == PackageManager.PERMISSION_GRANTED
+    fun companionHasCalls(ctx: Context) = companionInstalled(ctx) &&
+        ctx.packageManager.checkPermission(Manifest.permission.READ_CALL_LOG, COMPANION) == PackageManager.PERMISSION_GRANTED
+
     fun companionInstalled(ctx: Context) = runCatching { ctx.packageManager.getPackageInfo(COMPANION, 0); true }.getOrDefault(false)
 
     fun photosAllowed(ctx: Context) = ContextCompat.checkSelfPermission(ctx,
@@ -177,5 +186,7 @@ class HubReceiver : BroadcastReceiver() {
         val json = i.getStringExtra("json") ?: return
         val j = runCatching { JSONObject(json) }.getOrNull() ?: return
         PcLink.send(j)
+        Hub.events.tryEmit(j)
+        if (j.optString("t") == "call") CallerId.onCall(ctx, j)
     }
 }

@@ -24,6 +24,7 @@ class MainActivity : FragmentActivity() {
 
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
+        intent.getStringExtra("tool")?.let { vm.openTool.tryEmit(it) }
         if (Intent.ACTION_MAIN == intent.action) homePressed.tryEmit(Unit)
     }
 

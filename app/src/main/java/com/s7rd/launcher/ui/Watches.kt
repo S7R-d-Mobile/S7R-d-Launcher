@@ -1,5 +1,7 @@
 package com.s7rd.launcher.ui
 
+import androidx.compose.ui.graphics.drawscope.drawIntoCanvas
+import androidx.compose.animation.core.*
 import android.graphics.Paint
 import android.graphics.Typeface
 import androidx.compose.foundation.Canvas
@@ -35,7 +37,7 @@ val WATCH_STYLES = setOf(ClockStyle.Crown, ClockStyle.Ceramic, ClockStyle.Racing
 
 /** Milliseconds since midnight, refreshed smoothly (sweeping second hand) unless Lite mode is on. */
 @Composable
-private fun rememberMillis(): Long {
+internal fun rememberMillis(): Long {
     val smooth = !LocalLite.current && !LocalPaused.current
     var ms by remember { mutableLongStateOf(nowMs()) }
     LaunchedEffect(smooth) { while (true) { ms = nowMs(); delay(if (smooth) 125L else 1000L - System.currentTimeMillis() % 1000L) } }
@@ -209,5 +211,24 @@ fun SegmentClock(time: String, size: Float) {
         Text(time.map { if (it.isDigit()) '8' else it }.joinToString(""), color = Purple.copy(alpha = 0.12f), fontSize = size.sp, fontFamily = FontFamily.Monospace, fontWeight = FontWeight.Bold)
         Text(time, color = Purple, fontSize = size.sp, fontFamily = FontFamily.Monospace, fontWeight = FontWeight.Bold,
             style = androidx.compose.ui.text.TextStyle(shadow = Shadow(Purple, blurRadius = 20f)))
+    }
+}
+
+/** 3D analog / digital clocks (shared renderer with the live wallpaper). */
+@Composable
+fun Clock3DView(analog: Boolean, height: Dp, seconds: Boolean, modifier: Modifier = Modifier) {
+    rememberMillis()
+    val ctx = androidx.compose.ui.platform.LocalContext.current
+    val is24 = android.text.format.DateFormat.is24HourFormat(ctx)
+    val accent = Purple.toArgb()
+    val lite = LocalLite.current || LocalPaused.current
+    val swayAnim by rememberInfiniteTransition(label = "sway").animateFloat(0f, 6.283f, infiniteRepeatable(tween(9000, easing = LinearEasing)), label = "s")
+    val sway = if (lite) 0.8f else swayAnim
+    Canvas(modifier.fillMaxWidth().height(height)) {
+        drawIntoCanvas { cv ->
+            val wall = System.currentTimeMillis()
+            if (analog) com.s7rd.launcher.Clock3D.analog(cv.nativeCanvas, size.width / 2, size.height / 2, size.height * 0.42f, wall, accent, sway)
+            else com.s7rd.launcher.Clock3D.digital(cv.nativeCanvas, size.width / 2, size.height * 0.62f, size.width * if (seconds) 0.17f else 0.24f, wall, accent, sway, is24, seconds)
+        }
     }
 }

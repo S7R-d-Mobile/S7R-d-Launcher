@@ -50,7 +50,7 @@ object WallpaperChanger {
     }
 
     private fun sources(ctx: Context): List<String> =
-        (if (useBundled(ctx)) BUNDLED_WALLPAPERS.map { "asset:$it" } else emptyList()) + photos(ctx)
+        (if (useBundled(ctx)) allWallpapers(ctx).map { "asset:$it" } else emptyList()) + photos(ctx)
 
     private fun pick(ctx: Context, avoid: String?): String? {
         val all = sources(ctx); if (all.isEmpty()) return null

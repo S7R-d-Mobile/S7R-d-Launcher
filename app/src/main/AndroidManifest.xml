@@ -26,6 +26,7 @@
     <uses-permission android:name="android.permission.READ_MEDIA_IMAGES" />
     <uses-permission android:name="android.permission.READ_MEDIA_VIDEO" />
     <uses-permission android:name="android.permission.READ_MEDIA_AUDIO" />
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
     <!-- Optional, granted by the user in phone settings for the PC's Do Not Disturb button. -->
     <uses-permission android:name="android.permission.ACCESS_NOTIFICATION_POLICY" />
 
@@ -94,6 +95,14 @@
         </service>
 
         <!-- S7R-d animated scenes (same designs as the PC app) -->
+        <service
+            android:name=".PortraitWallpaperService"
+            android:exported="true"
+            android:label="@string/photo_wallpaper_name"
+            android:permission="android.permission.BIND_WALLPAPER">
+            <intent-filter><action android:name="android.service.wallpaper.WallpaperService" /></intent-filter>
+            <meta-data android:name="android.service.wallpaper" android:resource="@xml/photo_wallpaper" />
+        </service>
         <service
             android:name=".SceneWallpaperService"
             android:exported="true"

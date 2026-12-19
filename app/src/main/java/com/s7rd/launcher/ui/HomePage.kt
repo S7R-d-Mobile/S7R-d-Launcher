@@ -95,6 +95,11 @@ fun HomePage(
             GestureAction.Torch -> Torch.toggle(ctx)
             GestureAction.Settings -> onOpenSettings()
             GestureAction.Feed -> onTool("feed")
+            GestureAction.Player -> onTool("player")
+            GestureAction.Network -> onTool("network")
+            GestureAction.Activity -> onTool("activity")
+            GestureAction.Care -> onTool("care")
+            GestureAction.Side -> onTool("side")
             GestureAction.Nothing -> {}
         }
     }
@@ -116,18 +121,20 @@ fun HomePage(
                 // (never consumes), and ignores drags a child already used (e.g. scrolling the app grid).
                 awaitEachGesture {
                     awaitFirstDown(requireUnconsumed = false)
-                    var pointers = 1; var dy = 0f; var zoom = 1f; var childUsed = false
+                    var pointers = 1; var dy = 0f; var dx = 0f; var zoom = 1f; var childUsed = false
                     do {
                         val ev = awaitPointerEvent()
                         val pressed = ev.changes.count { it.pressed }
                         pointers = maxOf(pointers, pressed)
                         if (ev.changes.any { it.isConsumed && it.pressed }) childUsed = true
                         if (pressed >= 2) zoom *= ev.calculateZoom()
-                        ev.changes.firstOrNull { it.pressed }?.let { dy += it.position.y - it.previousPosition.y }
+                        ev.changes.firstOrNull { it.pressed }?.let { dy += it.position.y - it.previousPosition.y; dx += it.position.x - it.previousPosition.x }
                     } while (ev.changes.any { it.pressed })
                     if (!childUsed) when {
                         pointers >= 2 && zoom < 0.8f -> runGesture(s.gPinch)
+                        pointers >= 2 && kotlin.math.abs(dx) > 140f && kotlin.math.abs(dx) > kotlin.math.abs(dy) -> runGesture(if (dx < 0) s.gTwoFingerLeft else s.gTwoFingerRight)
                         pointers >= 2 && dy > 120f -> runGesture(s.gTwoFingerDown)
+                        pointers >= 2 && dy < -120f -> runGesture(s.gTwoFingerUp)
                         pointers == 1 && dy < -110f -> runGesture(s.gSwipeUp)
                         pointers == 1 && dy > 110f -> runGesture(s.gSwipeDown)
                     }
@@ -387,6 +394,10 @@ private fun ClockBlock(style: ClockStyle, seconds: Boolean, battery: Int, chargi
         ClockStyle.Minimal -> Column {
             Text(time, color = Color.White, fontSize = (size * 0.7f).sp, fontWeight = FontWeight.Light, modifier = openAlarms)
             sub()
+        }
+        ClockStyle.Analog3D, ClockStyle.Digital3D -> Column(Modifier.fillMaxWidth().then(openAlarms), horizontalAlignment = Alignment.CenterHorizontally) {
+            Clock3DView(style == ClockStyle.Analog3D, if (style == ClockStyle.Analog3D) (size * 3.4f).coerceIn(170f, 280f).dp else (size * 2.2f).coerceIn(120f, 200f).dp, seconds)
+            if (style == ClockStyle.Analog3D) { Spacer(Modifier.height(6.dp)); sub() }
         }
         in WATCH_STYLES -> Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
             WatchFace(style, (size * 3.2f).coerceIn(150f, 260f).dp, openAlarms)

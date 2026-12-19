@@ -173,7 +173,19 @@ class LauncherViewModel(app: Application) : AndroidViewModel(app) {
         }
     }
 
+    /** Screens the UI should open (e.g. "dialer", "messages") when a system phone/SMS icon is tapped. */
+    val openTool = kotlinx.coroutines.flow.MutableSharedFlow<String>(extraBufferCapacity = 4)
+
+    private fun ownScreenFor(pkg: String): String? {
+        if (!settings.value.ownPhoneApps) return null
+        val ctx: android.content.Context = getApplication()
+        val dialer = runCatching { ctx.getSystemService(android.telecom.TelecomManager::class.java).defaultDialerPackage }.getOrNull()
+        val sms = runCatching { android.provider.Telephony.Sms.getDefaultSmsPackage(ctx) }.getOrNull()
+        return when (pkg) { dialer -> "dialer"; sms -> "messages"; else -> null }
+    }
+
     fun launch(app: AppEntry): Boolean {
+        ownScreenFor(app.component.packageName)?.let { openTool.tryEmit(it); return true }
         val (bounds, opts) = LaunchFx.take(if (settings.value.isLite(getApplication())) OpenAnim.Off else settings.value.openAnim)
         val ok = runCatching { repo.launch(app, bounds, opts) }.recoverCatching { repo.launch(app) }.isSuccess
         if (ok) {

@@ -12,3 +12,7 @@ keystore.properties
 .idea/
 *.iml
 .DS_Store
+
+# Personal photos: bundled in the APK, kept off the public repo
+app/src/main/assets/wallpapers/Me_*
+app/src/main/assets/me_live/

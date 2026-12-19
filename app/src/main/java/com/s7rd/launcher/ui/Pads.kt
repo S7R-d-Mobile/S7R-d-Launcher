@@ -43,7 +43,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
 @Composable
-private fun rememberContacts(): Pair<List<Contact>, () -> Unit> {
+internal fun rememberContacts(): Pair<List<Contact>, () -> Unit> {
     val ctx = LocalContext.current
     var granted by remember { mutableStateOf(ContextCompat.checkSelfPermission(ctx, Manifest.permission.READ_CONTACTS) == PackageManager.PERMISSION_GRANTED) }
     val perm = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted = it }
@@ -76,9 +76,8 @@ fun DialerPad(initial: String = "", onClose: () -> Unit, onMessage: (String) -> 
     }
     fun call(n: String) {
         if (n.isBlank()) return
-        Contacts.addRecent(ctx, n)
-        // No CALL_PHONE permission: hand the number to the phone app, which places the call.
-        Actions.startOrToast(ctx, Intent(Intent.ACTION_DIAL, Uri.parse("tel:" + Uri.encode(n))))
+        // Through S7R-d Link (chosen SIM) when allowed, otherwise the phone app places the call.
+        PhoneActions.call(ctx, n)
     }
 
     Column(

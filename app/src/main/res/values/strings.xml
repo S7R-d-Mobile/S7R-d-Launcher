@@ -6,4 +6,6 @@
     <string name="chat_listener_name">S7R-d Chats &amp; badges</string>
     <string name="scene_wallpaper_name">S7R-d Live Scenes</string>
     <string name="scene_wallpaper_desc">10 animated S7R-d designs in your colour</string>
+    <string name="photo_wallpaper_name">S7R-d My Photos Live</string>
+    <string name="photo_wallpaper_desc">Your photos with a 3D clock, slow zoom, light sweep and particles.</string>
 </resources>

@@ -317,6 +317,51 @@ fun SettingsScreen(vm: LauncherViewModel, onClose: () -> Unit, onOpenLink: () ->
         }
 
         // ---------------- Wallpapers
+        if (show("wall", "My Photos Live animated photo wallpaper 3D clock")) item {
+            S7rdCard("My Photos Live (animated)") {
+                Text("Your photos move with a slow 3D zoom, a light sweep and glowing particles, with a 3D clock on top.", color = Color.White.copy(alpha = 0.7f), fontSize = 12.sp)
+                Spacer(Modifier.height(8.dp))
+                var sel by remember { mutableStateOf(com.s7rd.launcher.PhotoLive.photo(ctx)) }
+                var clock by remember { mutableStateOf(com.s7rd.launcher.PhotoLive.clock(ctx)) }
+                var ver by remember { mutableIntStateOf(0) }
+                val photos = remember(ver) { com.s7rd.launcher.PhotoLive.photos(ctx) }
+                val pick = androidx.activity.compose.rememberLauncherForActivityResult(androidx.activity.result.contract.ActivityResultContracts.PickVisualMedia()) { uri ->
+                    if (uri != null && com.s7rd.launcher.PhotoLive.importPhoto(ctx, uri)) { ver++; sel = com.s7rd.launcher.PhotoLive.photo(ctx); com.s7rd.launcher.PhotoLive.apply(ctx) }
+                }
+                LazyRow(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    item {
+                        Box(Modifier.size(80.dp, 160.dp).clip(RoundedCornerShape(14.dp)).background(Color(0x22FFFFFF))
+                            .then(if (sel == "cycle") Modifier.border(2.dp, Purple, RoundedCornerShape(14.dp)) else Modifier)
+                            .clickable { sel = "cycle"; com.s7rd.launcher.PhotoLive.set(ctx, "photo", "cycle"); com.s7rd.launcher.PhotoLive.apply(ctx) }, contentAlignment = Alignment.Center) {
+                            Text("🔀\nAll,\nnew each\nunlock", color = Color.White, fontSize = 11.sp, textAlign = androidx.compose.ui.text.style.TextAlign.Center)
+                        }
+                    }
+                    item {
+                        Box(Modifier.size(80.dp, 160.dp).clip(RoundedCornerShape(14.dp)).background(Color(0x22FFFFFF))
+                            .clickable { pick.launch(androidx.activity.result.PickVisualMediaRequest(androidx.activity.result.contract.ActivityResultContracts.PickVisualMedia.ImageOnly)) }, contentAlignment = Alignment.Center) {
+                            Text("＋\nPick a\nphoto", color = Color.White, fontSize = 11.sp, textAlign = androidx.compose.ui.text.style.TextAlign.Center)
+                        }
+                    }
+                    items(photos) { src ->
+                        val bmp by produceState<androidx.compose.ui.graphics.ImageBitmap?>(null, src) {
+                            value = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { com.s7rd.launcher.PhotoLive.decode(ctx, src, 160)?.asImageBitmap() }
+                        }
+                        Box(Modifier.size(80.dp, 160.dp).clip(RoundedCornerShape(14.dp)).background(Color(0x22FFFFFF))
+                            .then(if (sel == src) Modifier.border(2.dp, Purple, RoundedCornerShape(14.dp)) else Modifier)
+                            .clickable { sel = src; com.s7rd.launcher.PhotoLive.set(ctx, "photo", src); com.s7rd.launcher.PhotoLive.apply(ctx) }) {
+                            bmp?.let { androidx.compose.foundation.Image(it, null, contentScale = androidx.compose.ui.layout.ContentScale.Crop, modifier = Modifier.matchParentSize()) }
+                        }
+                    }
+                }
+                Text("Clock on the wallpaper", color = Color.White, fontSize = 13.sp, modifier = Modifier.padding(top = 10.dp))
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    listOf("analog3d" to "3D analog", "digital3d" to "3D digital", "none" to "No clock").forEach { (k, l) ->
+                        FilterChip(selected = clock == k, onClick = { clock = k; com.s7rd.launcher.PhotoLive.set(ctx, "clock", k) }, label = { Text(l) })
+                    }
+                }
+                Text("Tip: with a 3D clock on the wallpaper, set the home clock to Minimal or turn it off so you don't see two.", color = Color.White.copy(alpha = 0.5f), fontSize = 11.sp)
+            }
+        }
         if (show("wall", "Live scenes animated live wallpapers")) item {
             S7rdCard("Live scenes (animated)") {
                 Text("10 moving S7R-d designs in your colour, the same as on the PC. Tap one to use it.", color = Color.White.copy(alpha = 0.7f), fontSize = 12.sp)
@@ -348,7 +393,7 @@ fun SettingsScreen(vm: LauncherViewModel, onClose: () -> Unit, onOpenLink: () ->
                                 Actions.startOrToast(ctx, Intent(WallpaperManager.ACTION_LIVE_WALLPAPER_CHOOSER))
                         }
                     }
-                    items(BUNDLED_WALLPAPERS) { name ->
+                    items(com.s7rd.launcher.allWallpapers(ctx)) { name ->
                         val thumb by produceState<ImageBitmap?>(null, name) {
                             value = withContext(Dispatchers.IO) {
                                 ctx.assets.open("wallpapers/$name.jpg").use {
@@ -464,6 +509,16 @@ fun SettingsScreen(vm: LauncherViewModel, onClose: () -> Unit, onOpenLink: () ->
                 GesturePicker("Swipe down", s.gSwipeDown) { a -> set { it.copy(gSwipeDown = a) } }
                 GesturePicker("Two-finger swipe down", s.gTwoFingerDown) { a -> set { it.copy(gTwoFingerDown = a) } }
                 GesturePicker("Pinch in", s.gPinch) { a -> set { it.copy(gPinch = a) } }
+                GesturePicker("Two-finger swipe up", s.gTwoFingerUp) { a -> set { it.copy(gTwoFingerUp = a) } }
+                GesturePicker("Two-finger swipe left", s.gTwoFingerLeft) { a -> set { it.copy(gTwoFingerLeft = a) } }
+                GesturePicker("Two-finger swipe right", s.gTwoFingerRight) { a -> set { it.copy(gTwoFingerRight = a) } }
+                Text("Side panel handle", color = Color.White, fontSize = 13.sp, modifier = Modifier.padding(top = 8.dp))
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    com.s7rd.launcher.SidePanelSide.entries.forEach { sp -> FilterChip(selected = s.sidePanel == sp, onClick = { set { it.copy(sidePanel = sp) } }, label = { Text(sp.label) }) }
+                }
+                Text("Tap or drag the glowing handle on the edge to open every S7R-d page and your recent apps.", color = Color.White.copy(alpha = 0.5f), fontSize = 11.sp)
+                SwitchRow("Use S7R-d Phone & Messages for the phone and SMS icons", s.ownPhoneApps) { v -> set { it.copy(ownPhoneApps = v) } }
+                SwitchRow("S7R-d caller ID (needs S7R-d Link with Calls on)", s.callerId) { v -> set { it.copy(callerId = v) } }
             }
         }
 
@@ -709,7 +764,7 @@ fun SettingsScreen(vm: LauncherViewModel, onClose: () -> Unit, onOpenLink: () ->
         item {
             Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
                 Wordmark(size = 18)
-                Text("BUILT DIFFERENT · v2.7", color = Purple, fontSize = 10.sp, letterSpacing = 4.sp, fontWeight = FontWeight.Black)
+                Text("BUILT DIFFERENT · v2.8", color = Purple, fontSize = 10.sp, letterSpacing = 4.sp, fontWeight = FontWeight.Black)
             }
         }
     }

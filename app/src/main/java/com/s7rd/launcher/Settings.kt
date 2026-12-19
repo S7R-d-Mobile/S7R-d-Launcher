@@ -6,7 +6,7 @@ enum class IconShape(val label: String) { Circle("Circle"), Squircle("Squircle")
 enum class ClockStyle(val label: String) {
     Hud("S7R-d HUD"), Glow("Glow"), Analog("Analog"), Stacked("Stacked"), Minimal("Minimal"),
     Crown("Luxury gold"), Ceramic("Ceramic"), Racing("Racing chrono"), Diver("Diver"), Pilot("Pilot"),
-    Flip("Flip digital"), Segment("LCD digital"),
+    Flip("Flip digital"), Segment("LCD digital"), Analog3D("3D analog"), Digital3D("3D digital"),
 }
 enum class IconPack(val label: String) { S7rd("S7R-d 3D + auto"), System("Original"), Mono("Mono themed"), External("Installed icon pack") }
 
@@ -38,11 +38,14 @@ enum class BarStyle(val label: String) { Glow("Accent glow"), Pattern("Grid patt
 enum class DrawerStyle(val label: String) { Grid("Grid"), List("List") }
 enum class DrawerSort(val label: String) { Name("A–Z"), MostUsed("Most used") }
 enum class DockStyle(val label: String) { Glass("Glass"), Accent("Accent"), Floating("Floating"), Line("Minimal line") }
+enum class SidePanelSide(val label: String) { Right("Right edge"), Left("Left edge"), Off("Off") }
+
 enum class GestureAction(val label: String) {
     Voice("Voice command"), Chats("Chats inbox"),
     Drawer("App drawer"), Search("Search"), Notifications("Notifications"), QuickSettings("Quick settings"),
     NextWallpaper("Next wallpaper"), Phone("Phone pad"), Message("New message"), Qr("QR scanner"),
-    Torch("Torch on/off"), Settings("Launcher settings"), Feed("Feed page"), Nothing("Nothing")
+    Torch("Torch on/off"), Settings("Launcher settings"), Feed("Feed page"),
+    Player("Music & video player"), Network("Network page"), Activity("My activity"), Care("Device Care"), Side("Side panel"), Nothing("Nothing")
 }
 
 enum class Skin(val label: String, val blurb: String) {
@@ -96,6 +99,10 @@ data class Settings(
     val gSwipeDown: GestureAction = GestureAction.Notifications,
     val gPinch: GestureAction = GestureAction.Settings,
     val gTwoFingerDown: GestureAction = GestureAction.QuickSettings,
+    val gTwoFingerUp: GestureAction = GestureAction.Player,
+    val gTwoFingerLeft: GestureAction = GestureAction.Phone,
+    val gTwoFingerRight: GestureAction = GestureAction.Message,
+    val sidePanel: SidePanelSide = SidePanelSide.Right,
     val skin: Skin = Skin.S7rd,
     val liteMode: LiteMode = LiteMode.Auto,
     val lockMethod: LockMethod = LockMethod.Biometric,
@@ -110,6 +117,8 @@ data class Settings(
     val openAnim: OpenAnim = OpenAnim.Zoom,
     val iconGlow: Boolean = true,
     val unlockIntro: Boolean = true,
+    val ownPhoneApps: Boolean = true,
+    val callerId: Boolean = true,
 ) {
     fun save(p: SharedPreferences) = p.edit()
         .putString("iconShape", iconShape.name).putString("iconPack", iconPack.name).putString("accent", accent.name)
@@ -126,7 +135,7 @@ data class Settings(
         .putString("skin", skin.name).putString("liteMode", liteMode.name)
         .putString("lockMethod", lockMethod.name).putBoolean("lockBio", lockBio).putBoolean("lockSettings", lockSettings).putInt("relockSec", relockSec)
         .putBoolean("hideStatusBar", hideStatusBar).putBoolean("hideNavBar", hideNavBar).putBoolean("darkBarIcons", darkBarIcons)
-        .putInt("labelSize", labelSize).putString("pageEffect", pageEffect.name).putString("openAnim", openAnim.name).putBoolean("iconGlow", iconGlow).putBoolean("unlockIntro", unlockIntro).apply()
+        .putInt("labelSize", labelSize).putString("pageEffect", pageEffect.name).putString("openAnim", openAnim.name).putBoolean("iconGlow", iconGlow).putBoolean("unlockIntro", unlockIntro).putString("gTwoFingerUp", gTwoFingerUp.name).putString("gTwoFingerLeft", gTwoFingerLeft.name).putString("gTwoFingerRight", gTwoFingerRight.name).putString("sidePanel", sidePanel.name).putBoolean("ownPhoneApps", ownPhoneApps).putBoolean("callerId", callerId).apply()
 
     companion object {
         private fun ga(p: SharedPreferences, k: String, d: GestureAction) =
@@ -176,6 +185,12 @@ data class Settings(
                 openAnim = runCatching { OpenAnim.valueOf(p.getString("openAnim", null)!!) }.getOrDefault(d.openAnim),
                 iconGlow = p.getBoolean("iconGlow", d.iconGlow),
                 unlockIntro = p.getBoolean("unlockIntro", d.unlockIntro),
+                ownPhoneApps = p.getBoolean("ownPhoneApps", d.ownPhoneApps),
+                gTwoFingerUp = runCatching { GestureAction.valueOf(p.getString("gTwoFingerUp", null)!!) }.getOrDefault(d.gTwoFingerUp),
+                gTwoFingerLeft = runCatching { GestureAction.valueOf(p.getString("gTwoFingerLeft", null)!!) }.getOrDefault(d.gTwoFingerLeft),
+                gTwoFingerRight = runCatching { GestureAction.valueOf(p.getString("gTwoFingerRight", null)!!) }.getOrDefault(d.gTwoFingerRight),
+                sidePanel = runCatching { SidePanelSide.valueOf(p.getString("sidePanel", null)!!) }.getOrDefault(d.sidePanel),
+                callerId = p.getBoolean("callerId", d.callerId),
             )
         }
     }
