@@ -1,5 +1,8 @@
 package com.s7rd.launcher
 
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import androidx.compose.ui.draw.clip
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
@@ -103,4 +106,21 @@ class ScreenshotTest {
     @Test fun phoneApp() { vm(); shot("phone_app") { com.s7rd.launcher.ui.PhoneApp("", {}, {}) } }
     @Test fun messagesApp() { vm(); shot("messages_app") { com.s7rd.launcher.ui.MessagesApp("", {}) } }
     @Test fun drawerCards() { val v = vm(); v.updateSettings { it.copy(drawerStyle = DrawerStyle.Cards) }; shot("drawer_cards") { com.s7rd.launcher.ui.AppDrawer(v, false, onLaunch = {}, onClose = {}, onOpenSettings = {}) } }
+    @Test fun iconShapes() { val v = vm(); shot("icon_shapes") {
+        androidx.compose.foundation.layout.Column(androidx.compose.ui.Modifier.fillMaxSize().background(androidx.compose.ui.graphics.Color(0xFF120A22)).padding(16.dp), verticalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(14.dp)) {
+            IconShape.entries.chunked(4).forEach { row ->
+                androidx.compose.foundation.layout.Row(horizontalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(18.dp)) {
+                    row.forEach { sh ->
+                        val st = v.settings.value.copy(iconShape = sh, iconAnim = IconAnim.Off, icon3D = true)
+                        androidx.compose.foundation.layout.Column(horizontalAlignment = androidx.compose.ui.Alignment.CenterHorizontally) {
+                            com.s7rd.launcher.ui.IconFx(st, 64) {
+                                androidx.compose.foundation.layout.Box(androidx.compose.ui.Modifier.size(64.dp).clip(sh.shape()).background(androidx.compose.ui.graphics.Brush.linearGradient(listOf(androidx.compose.ui.graphics.Color(0xFFA855F7), androidx.compose.ui.graphics.Color(0xFF3B0764)))), contentAlignment = androidx.compose.ui.Alignment.Center) { androidx.compose.material3.Text("⚡", fontSize = 26.sp) }
+                            }
+                            androidx.compose.material3.Text(sh.label, color = androidx.compose.ui.graphics.Color.White, fontSize = 11.sp)
+                        }
+                    }
+                }
+            }
+        }
+    } }
 }

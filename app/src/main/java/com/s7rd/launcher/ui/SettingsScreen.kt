@@ -225,17 +225,22 @@ fun SettingsScreen(vm: LauncherViewModel, onClose: () -> Unit, onOpenLink: () ->
             S7rdCard("Themes") {
                 Text("One tap sets colour, icons, clock, bars, dock and wallpaper together.", color = Color.White.copy(alpha = 0.7f), fontSize = 12.sp)
                 Spacer(Modifier.height(8.dp))
-                FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    THEMES.forEach { t ->
-                        val acc = t.apply(s).accent
-                        Row(
-                            Modifier.clip(RoundedCornerShape(16.dp)).background(Color(acc.argb).copy(alpha = 0.18f))
-                                .border(1.dp, Color(acc.argb).copy(alpha = 0.6f), RoundedCornerShape(16.dp))
-                                .clickable { vm.applyTheme(t); Actions.toast(ctx, "${t.name} theme applied") }.padding(horizontal = 12.dp, vertical = 10.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                        ) {
-                            Box(Modifier.size(14.dp).clip(androidx.compose.foundation.shape.CircleShape).background(Color(acc.argb)))
-                            Spacer(Modifier.width(8.dp)); Text(t.name, color = Color.White, fontSize = 13.sp)
+                val available = remember { THEMES.filter { t -> t.wallpaper == null || runCatching { ctx.assets.open("wallpapers/${t.wallpaper}.jpg").close(); true }.getOrDefault(false) } }
+                LazyRow(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    items(available) { t ->
+                        val acc = Color(t.apply(s).accent.argb)
+                        val thumb by produceState<androidx.compose.ui.graphics.ImageBitmap?>(null, t.wallpaper) {
+                            value = t.wallpaper?.let { w -> kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+                                runCatching { ctx.assets.open("wallpapers/$w.jpg").use { android.graphics.BitmapFactory.decodeStream(it, null, android.graphics.BitmapFactory.Options().apply { inSampleSize = 8 }) }?.asImageBitmap() }.getOrNull()
+                            } }
+                        }
+                        Column(Modifier.width(104.dp).clip(RoundedCornerShape(18.dp)).clickable { vm.applyTheme(t); Actions.toast(ctx, "${t.name} theme applied") }) {
+                            Box(Modifier.size(104.dp, 190.dp).clip(RoundedCornerShape(18.dp)).background(acc.copy(alpha = 0.2f)).border(1.5.dp, acc, RoundedCornerShape(18.dp))) {
+                                thumb?.let { androidx.compose.foundation.Image(it, null, contentScale = androidx.compose.ui.layout.ContentScale.Crop, modifier = Modifier.matchParentSize()) }
+                                Text(t.apply(s).clockStyle.label, color = Color.White, fontSize = 9.sp, modifier = Modifier.align(Alignment.TopCenter).padding(top = 8.dp).clip(RoundedCornerShape(8.dp)).background(Color(0x99000000)).padding(horizontal = 6.dp, vertical = 2.dp))
+                                Box(Modifier.align(Alignment.BottomCenter).padding(bottom = 8.dp).size(28.dp, 6.dp).clip(RoundedCornerShape(3.dp)).background(acc))
+                            }
+                            Text(t.name, color = Color.White, fontSize = 12.sp, maxLines = 1, modifier = Modifier.padding(top = 4.dp, start = 4.dp))
                         }
                     }
                 }
@@ -465,6 +470,14 @@ fun SettingsScreen(vm: LauncherViewModel, onClose: () -> Unit, onOpenLink: () ->
                     IconShape.entries.forEach { sh ->
                         FilterChip(selected = s.iconShape == sh, onClick = { set { it.copy(iconShape = sh) } }, label = { Text(sh.label) })
                     }
+                }
+                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                    Text("3D depth", color = Color.White, fontSize = 14.sp, modifier = Modifier.weight(1f))
+                    Switch(checked = s.icon3D, onCheckedChange = { v -> set { it.copy(icon3D = v) } })
+                }
+                Text("Icon animation", color = Color.White, fontSize = 14.sp)
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    com.s7rd.launcher.IconAnim.entries.forEach { a -> FilterChip(selected = s.iconAnim == a, onClick = { set { it.copy(iconAnim = a) } }, label = { Text(a.label) }) }
                 }
                 Text("Icon pack", color = Color.White, fontSize = 14.sp)
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -778,7 +791,7 @@ fun SettingsScreen(vm: LauncherViewModel, onClose: () -> Unit, onOpenLink: () ->
         item {
             Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
                 Wordmark(size = 18)
-                Text("BUILT DIFFERENT · v2.9", color = Purple, fontSize = 10.sp, letterSpacing = 4.sp, fontWeight = FontWeight.Black)
+                Text("BUILT DIFFERENT · v3.0", color = Purple, fontSize = 10.sp, letterSpacing = 4.sp, fontWeight = FontWeight.Black)
             }
         }
     }

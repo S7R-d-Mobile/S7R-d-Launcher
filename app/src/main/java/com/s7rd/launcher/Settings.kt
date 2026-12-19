@@ -2,7 +2,8 @@ package com.s7rd.launcher
 
 import android.content.SharedPreferences
 
-enum class IconShape(val label: String) { Circle("Circle"), Squircle("Squircle"), Rounded("Rounded"), Square("Square"), Teardrop("Teardrop") }
+enum class IconShape(val label: String) { Circle("Circle"), Squircle("Squircle"), Rounded("Rounded"), Square("Square"), Teardrop("Teardrop"), Hexagon("Hexagon"), Diamond("Diamond"), Shield("Shield"), Leaf("Leaf"), Pebble("Pebble") }
+enum class IconAnim(val label: String) { Off("Still"), Shine("Shine"), Float("Float"), Pulse("Pulse glow") }
 enum class ClockStyle(val label: String) {
     Hud("S7R-d HUD"), Glow("Glow"), Analog("Analog"), Stacked("Stacked"), Minimal("Minimal"),
     Crown("Luxury gold"), Ceramic("Ceramic"), Racing("Racing chrono"), Diver("Diver"), Pilot("Pilot"),
@@ -118,6 +119,8 @@ data class Settings(
     val iconGlow: Boolean = true,
     val unlockIntro: Boolean = true,
     val ownPhoneApps: Boolean = true,
+    val icon3D: Boolean = true,
+    val iconAnim: IconAnim = IconAnim.Shine,
     val callerId: Boolean = true,
 ) {
     fun save(p: SharedPreferences) = p.edit()
@@ -135,7 +138,7 @@ data class Settings(
         .putString("skin", skin.name).putString("liteMode", liteMode.name)
         .putString("lockMethod", lockMethod.name).putBoolean("lockBio", lockBio).putBoolean("lockSettings", lockSettings).putInt("relockSec", relockSec)
         .putBoolean("hideStatusBar", hideStatusBar).putBoolean("hideNavBar", hideNavBar).putBoolean("darkBarIcons", darkBarIcons)
-        .putInt("labelSize", labelSize).putString("pageEffect", pageEffect.name).putString("openAnim", openAnim.name).putBoolean("iconGlow", iconGlow).putBoolean("unlockIntro", unlockIntro).putString("gTwoFingerUp", gTwoFingerUp.name).putString("gTwoFingerLeft", gTwoFingerLeft.name).putString("gTwoFingerRight", gTwoFingerRight.name).putString("sidePanel", sidePanel.name).putBoolean("ownPhoneApps", ownPhoneApps).putBoolean("callerId", callerId).apply()
+        .putInt("labelSize", labelSize).putString("pageEffect", pageEffect.name).putString("openAnim", openAnim.name).putBoolean("iconGlow", iconGlow).putBoolean("unlockIntro", unlockIntro).putString("gTwoFingerUp", gTwoFingerUp.name).putString("gTwoFingerLeft", gTwoFingerLeft.name).putString("gTwoFingerRight", gTwoFingerRight.name).putString("sidePanel", sidePanel.name).putBoolean("ownPhoneApps", ownPhoneApps).putBoolean("icon3D", icon3D).putString("iconAnim", iconAnim.name).putBoolean("callerId", callerId).apply()
 
     companion object {
         private fun ga(p: SharedPreferences, k: String, d: GestureAction) =
@@ -186,6 +189,8 @@ data class Settings(
                 iconGlow = p.getBoolean("iconGlow", d.iconGlow),
                 unlockIntro = p.getBoolean("unlockIntro", d.unlockIntro),
                 ownPhoneApps = p.getBoolean("ownPhoneApps", d.ownPhoneApps),
+                icon3D = p.getBoolean("icon3D", d.icon3D),
+                iconAnim = runCatching { IconAnim.valueOf(p.getString("iconAnim", null)!!) }.getOrDefault(d.iconAnim),
                 gTwoFingerUp = runCatching { GestureAction.valueOf(p.getString("gTwoFingerUp", null)!!) }.getOrDefault(d.gTwoFingerUp),
                 gTwoFingerLeft = runCatching { GestureAction.valueOf(p.getString("gTwoFingerLeft", null)!!) }.getOrDefault(d.gTwoFingerLeft),
                 gTwoFingerRight = runCatching { GestureAction.valueOf(p.getString("gTwoFingerRight", null)!!) }.getOrDefault(d.gTwoFingerRight),
@@ -216,6 +221,14 @@ val THEMES = listOf(
     ThemePreset("Midnight Grid", "GridHorizon") { it.copy(accent = AccentColor.Blue, iconPack = IconPack.S7rd, iconShape = IconShape.Rounded, clockStyle = ClockStyle.Segment, barStyle = BarStyle.Pattern, dockStyle = DockStyle.Line) },
     ThemePreset("Emerald", "NeonBeams") { it.copy(accent = AccentColor.Green, iconPack = IconPack.S7rd, iconShape = IconShape.Teardrop, clockStyle = ClockStyle.Diver, barStyle = BarStyle.Solid, dockStyle = DockStyle.Accent) },
     ThemePreset("Stealth", "Bolt") { it.copy(accent = AccentColor.Silver, iconPack = IconPack.Mono, iconShape = IconShape.Square, clockStyle = ClockStyle.Ceramic, barStyle = BarStyle.Solid, dockStyle = DockStyle.Line) },
+    ThemePreset("My Galaxy", "Me_01_NewBG_Galaxy") { it.copy(accent = AccentColor.Purple, iconPack = IconPack.S7rd, iconShape = IconShape.Squircle, clockStyle = ClockStyle.Analog3D, barStyle = BarStyle.Glow, dockStyle = DockStyle.Glass, drawerStyle = DrawerStyle.Bubbles, pageEffect = PageEffect.Depth, drawerAnim = DrawerAnim.Bubbles) },
+    ThemePreset("Royal Eclipse", "Me_06_NewBG_Eclipse") { it.copy(accent = AccentColor.Gold, iconPack = IconPack.S7rd, iconShape = IconShape.Shield, iconAnim = IconAnim.Shine, clockStyle = ClockStyle.Crown, barStyle = BarStyle.Glow, dockStyle = DockStyle.Floating, drawerStyle = DrawerStyle.Cards, drawerAnim = DrawerAnim.Float) },
+    ThemePreset("Cyber Circuit", "Me_02_NewBG_Circuit") { it.copy(accent = AccentColor.Cyan, iconPack = IconPack.S7rd, iconShape = IconShape.Hexagon, iconAnim = IconAnim.Pulse, clockStyle = ClockStyle.Digital3D, barStyle = BarStyle.Pattern, dockStyle = DockStyle.Line, drawerStyle = DrawerStyle.Honeycomb, pageEffect = PageEffect.Cube, drawerAnim = DrawerAnim.Spin) },
+    ThemePreset("Sunset Drive", "Me_03_NewBG_Sunset") { it.copy(accent = AccentColor.Orange, iconPack = IconPack.S7rd, iconShape = IconShape.Pebble, clockStyle = ClockStyle.Racing, barStyle = BarStyle.Solid, dockStyle = DockStyle.Accent, drawerStyle = DrawerStyle.Grid, drawerAnim = DrawerAnim.Rise) },
+    ThemePreset("Aurora Glass", "Me_04_NewBG_Aurora") { it.copy(accent = AccentColor.Teal, iconPack = IconPack.S7rd, iconShape = IconShape.Leaf, clockStyle = ClockStyle.Flip, barStyle = BarStyle.Clear, dockStyle = DockStyle.Glass, drawerStyle = DrawerStyle.Cards, pageEffect = PageEffect.Zoom) },
+    ThemePreset("Synthwave", "SynthSunset") { it.copy(accent = AccentColor.Magenta, iconPack = IconPack.S7rd, iconShape = IconShape.Rounded, clockStyle = ClockStyle.Segment, barStyle = BarStyle.Glow, dockStyle = DockStyle.Line, drawerStyle = DrawerStyle.Compact, pageEffect = PageEffect.Flip) },
+    ThemePreset("Carbon Pro", "S7Rd_Carbon") { it.copy(accent = AccentColor.Silver, iconPack = IconPack.Mono, iconShape = IconShape.Square, clockStyle = ClockStyle.Pilot, barStyle = BarStyle.Solid, dockStyle = DockStyle.Line, drawerStyle = DrawerStyle.List, pageEffect = PageEffect.Flat) },
+    ThemePreset("Crystal Ice", "S7Rd_Crystal") { it.copy(accent = AccentColor.Sky, iconPack = IconPack.S7rd, iconShape = IconShape.Diamond, iconAnim = IconAnim.Float, clockStyle = ClockStyle.Ceramic, barStyle = BarStyle.Clear, dockStyle = DockStyle.Glass, drawerStyle = DrawerStyle.Bubbles, drawerAnim = DrawerAnim.Bubbles) },
     ThemePreset("Gold Rush", "Bolt") { it.copy(accent = AccentColor.Gold, iconPack = IconPack.S7rd, iconShape = IconShape.Squircle, clockStyle = ClockStyle.Crown, barStyle = BarStyle.Glow, dockStyle = DockStyle.Glass) },
 )
 

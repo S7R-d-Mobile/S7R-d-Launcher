@@ -1,5 +1,7 @@
 package com.s7rd.launcher.ui
 
+import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.foundation.shape.GenericShape
 import androidx.compose.foundation.Canvas
 import androidx.compose.animation.core.*
 import androidx.compose.ui.layout.positionInWindow
@@ -99,10 +101,69 @@ fun IconShape.shape(): Shape = when (this) {
     IconShape.Rounded -> RoundedCornerShape(20)
     IconShape.Square -> RoundedCornerShape(6)
     IconShape.Teardrop -> RoundedCornerShape(50, 50, 50, 14)
+    IconShape.Hexagon -> GenericShape { sz, _ ->
+        val w = sz.width; val h = sz.height
+        moveTo(w * 0.5f, 0f); lineTo(w * 0.95f, h * 0.25f); lineTo(w * 0.95f, h * 0.75f); lineTo(w * 0.5f, h); lineTo(w * 0.05f, h * 0.75f); lineTo(w * 0.05f, h * 0.25f); close()
+    }
+    IconShape.Diamond -> GenericShape { sz, _ ->
+        val w = sz.width; val h = sz.height; val t = 0.14f
+        val pts = listOf(w * 0.5f to 0f, w to h * 0.5f, w * 0.5f to h, 0f to h * 0.5f)
+        fun lerp(a: Pair<Float, Float>, b: Pair<Float, Float>) = (a.first + (b.first - a.first) * t) to (a.second + (b.second - a.second) * t)
+        val start = lerp(pts[0], pts[3]); moveTo(start.first, start.second)
+        for (i in 0 until 4) {
+            val c = pts[i]; val n = pts[(i + 1) % 4]
+            val o = lerp(c, n); quadraticTo(c.first, c.second, o.first, o.second)
+            val e = lerp(n, c); lineTo(e.first, e.second)
+        }
+        close()
+    }
+    IconShape.Shield -> GenericShape { sz, _ ->
+        val w = sz.width; val h = sz.height
+        moveTo(w * 0.5f, 0f); cubicTo(w * 0.7f, h * 0.08f, w * 0.88f, h * 0.08f, w, h * 0.06f); lineTo(w, h * 0.5f)
+        cubicTo(w, h * 0.78f, w * 0.75f, h * 0.92f, w * 0.5f, h); cubicTo(w * 0.25f, h * 0.92f, 0f, h * 0.78f, 0f, h * 0.5f); lineTo(0f, h * 0.06f)
+        cubicTo(w * 0.12f, h * 0.08f, w * 0.3f, h * 0.08f, w * 0.5f, 0f); close()
+    }
+    IconShape.Leaf -> RoundedCornerShape(topStartPercent = 50, topEndPercent = 8, bottomEndPercent = 50, bottomStartPercent = 8)
+    IconShape.Pebble -> GenericShape { sz, _ ->
+        val w = sz.width; val h = sz.height
+        moveTo(w * 0.5f, 0f); cubicTo(w * 0.9f, 0f, w, h * 0.2f, w, h * 0.48f); cubicTo(w, h * 0.85f, w * 0.8f, h, w * 0.48f, h)
+        cubicTo(w * 0.15f, h, 0f, h * 0.82f, 0f, h * 0.5f); cubicTo(0f, h * 0.15f, w * 0.15f, 0f, w * 0.5f, 0f); close()
+    }
+}
+
+/** 3D depth and animation layered on top of any icon: glossy highlight, rim light, shine sweep, float or pulse. */
+@Composable
+fun IconFx(s: Settings, size: Int, content: @Composable () -> Unit) {
+    val shape = s.iconShape.shape()
+    val lite = LocalLite.current || LocalPaused.current
+    val anim = if (lite) com.s7rd.launcher.IconAnim.Off else s.iconAnim
+    val t = if (anim == com.s7rd.launcher.IconAnim.Off) 0f else rememberInfiniteTransition(label = "iconfx").animateFloat(0f, 1f,
+        infiniteRepeatable(tween(when (anim) { com.s7rd.launcher.IconAnim.Shine -> 4200; com.s7rd.launcher.IconAnim.Float -> 3000; else -> 2200 }, easing = LinearEasing)), label = "t").value
+    val phase = remember { (Math.random() * 1000).toFloat() / 1000f }
+    val tt = (t + phase) % 1f
+    Box(Modifier.size(size.dp).graphicsLayer {
+        if (anim == com.s7rd.launcher.IconAnim.Float) translationY = kotlin.math.sin(tt * 6.283f) * size * 0.05f * density
+        if (anim == com.s7rd.launcher.IconAnim.Pulse) { val k = 1f + 0.035f * kotlin.math.sin(tt * 6.283f); scaleX = k; scaleY = k }
+    }, contentAlignment = Alignment.Center) {
+        if (s.icon3D) Box(Modifier.matchParentSize().graphicsLayer { translationY = size * 0.06f * density }.clip(shape).background(Color(0x66000000)))
+        if (anim == com.s7rd.launcher.IconAnim.Pulse) Box(Modifier.matchParentSize().graphicsLayer { val k = 1.08f + 0.06f * kotlin.math.sin(tt * 6.283f); scaleX = k; scaleY = k; alpha = 0.45f + 0.35f * kotlin.math.sin(tt * 6.283f) }.clip(shape).background(Purple.copy(alpha = 0.5f)))
+        content()
+        if (s.icon3D) Box(Modifier.matchParentSize().clip(shape).background(Brush.verticalGradient(0f to Color(0x55FFFFFF), 0.45f to Color(0x08FFFFFF), 1f to Color(0x33000000))))
+        if (anim == com.s7rd.launcher.IconAnim.Shine && tt < 0.35f) {
+            val x = tt / 0.35f
+            Box(Modifier.matchParentSize().clip(shape).drawWithContent {
+                val w = this.size.width; val cx = -w * 0.6f + x * w * 2.2f
+                drawRect(Brush.linearGradient(listOf(Color.Transparent, Color(0x88FFFFFF), Color.Transparent), start = androidx.compose.ui.geometry.Offset(cx - w * 0.25f, 0f), end = androidx.compose.ui.geometry.Offset(cx + w * 0.25f, this.size.height)))
+            })
+        }
+    }
 }
 
 @Composable
-fun AppIconImage(app: AppEntry, s: Settings, size: Int = s.iconSize) {
+fun AppIconImage(app: AppEntry, s: Settings, size: Int = s.iconSize) = IconFx(s, size) { AppIconRaw(app, s, size) }
+
+@Composable
+private fun AppIconRaw(app: AppEntry, s: Settings, size: Int) {
     val shape = s.iconShape.shape()
     val m = Modifier.size(size.dp)
     val tile = Brush.linearGradient(listOf(lerp(PurpleDeep, Color(0xFF2A1D45), 0.5f), Color(0xFF161224)))
