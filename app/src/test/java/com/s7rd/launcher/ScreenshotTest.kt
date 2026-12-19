@@ -102,4 +102,5 @@ class ScreenshotTest {
     } }
     @Test fun phoneApp() { vm(); shot("phone_app") { com.s7rd.launcher.ui.PhoneApp("", {}, {}) } }
     @Test fun messagesApp() { vm(); shot("messages_app") { com.s7rd.launcher.ui.MessagesApp("", {}) } }
+    @Test fun drawerCards() { val v = vm(); v.updateSettings { it.copy(drawerStyle = DrawerStyle.Cards) }; shot("drawer_cards") { com.s7rd.launcher.ui.AppDrawer(v, false, onLaunch = {}, onClose = {}, onOpenSettings = {}) } }
 }

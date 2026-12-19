@@ -71,6 +71,7 @@ fun HomePage(
     onTool: (String) -> Unit = {},
 ) {
     val ctx = LocalContext.current
+    val view = androidx.compose.ui.platform.LocalView.current
     val folders by vm.folders.collectAsStateWithLifecycle()
     var openFolder by remember { mutableStateOf<String?>(null) }
     var arranging by remember { mutableStateOf(false) }
@@ -142,7 +143,7 @@ fun HomePage(
             }
             .pointerInput(s.gDoubleTap, s.gTap) {
                 detectTapGestures(
-                    onTap = { runGesture(s.gTap) },
+                    onTap = { o -> wallTap(view, o); runGesture(s.gTap) },
                     onDoubleTap = { runGesture(s.gDoubleTap) },
                     onLongPress = { menu = true },
                 )
@@ -463,4 +464,11 @@ fun WeatherGlance() {
         Text("${it.emoji}  ${it.tempC}°  ${it.label}  ·  H ${it.hiC}°  L ${it.loC}°", color = Color.White.copy(alpha = 0.85f), fontSize = 13.sp,
             modifier = Modifier.padding(top = 6.dp))
     }
+}
+
+/** Tells an S7R-d live wallpaper where you tapped, so it can ripple there. */
+fun wallTap(view: android.view.View, o: androidx.compose.ui.geometry.Offset) {
+    val token = view.windowToken ?: return
+    val loc = IntArray(2); view.getLocationOnScreen(loc)
+    runCatching { android.app.WallpaperManager.getInstance(view.context).sendWallpaperCommand(token, android.app.WallpaperManager.COMMAND_TAP, loc[0] + o.x.toInt(), loc[1] + o.y.toInt(), 0, null) }
 }

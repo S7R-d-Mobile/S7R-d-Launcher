@@ -60,10 +60,10 @@ object WallpaperChanger {
     }
 
     private fun apply(ctx: Context, src: String, which: Int) {
-        val wm = WallpaperManager.getInstance(ctx)
-        val input = if (src.startsWith("asset:")) ctx.assets.open("wallpapers/${src.removePrefix("asset:")}.jpg")
-        else ctx.contentResolver.openInputStream(Uri.parse(src)) ?: return
-        input.use { wm.setStream(it, null, true, which) }
+        WallFit.set(ctx, {
+            if (src.startsWith("asset:")) ctx.assets.open("wallpapers/${src.removePrefix("asset:")}.jpg")
+            else ctx.contentResolver.openInputStream(Uri.parse(src))!!
+        }, which)
     }
 
     /** Changes the wallpaper now. Returns false if there is nothing to choose from. */

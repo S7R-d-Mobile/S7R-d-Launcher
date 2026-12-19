@@ -49,10 +49,19 @@ class PortraitWallpaperService : WallpaperService() {
         private val parts = List(36) { floatArrayOf(Random.nextFloat(), Random.nextFloat(), 0.3f + Random.nextFloat(), Random.nextFloat()) }
         private val launcherPrefs = ctx.getSharedPreferences("launcher", MODE_PRIVATE)
         private val frame = object : Runnable { override fun run() { draw(); if (visible) handler.postDelayed(this, interval()) } }
-        private fun interval() = if (Settings.load(launcherPrefs).isLite(ctx)) 66L else 33L
+        private val fx = LiveFx(ctx)
+        private fun interval() = fx.interval()
         private fun accent() = Settings.load(launcherPrefs).accent.argb.toInt()
 
-        override fun onCreate(holder: SurfaceHolder) { super.onCreate(holder); PhotoLive.prefs(ctx).registerOnSharedPreferenceChangeListener(this) }
+        override fun onCreate(holder: SurfaceHolder) { super.onCreate(holder); setTouchEventsEnabled(true); setOffsetNotificationsEnabled(true); PhotoLive.prefs(ctx).registerOnSharedPreferenceChangeListener(this) }
+        override fun onOffsetsChanged(xOffset: Float, yOffset: Float, xStep: Float, yStep: Float, xPx: Int, yPx: Int) { fx.setOffset(xOffset); kick() }
+        override fun onTouchEvent(e: android.view.MotionEvent) { if (e.actionMasked == android.view.MotionEvent.ACTION_DOWN) { fx.touch(e.x, e.y); kick() } }
+        /** Bring the frame loop back to full speed right away after a touch or page swipe. */
+        override fun onCommand(action: String?, x: Int, y: Int, z: Int, extras: android.os.Bundle?, resultRequested: Boolean): android.os.Bundle? {
+            if (action == android.app.WallpaperManager.COMMAND_TAP) { fx.touch(x.toFloat(), y.toFloat()); kick() }
+            return null
+        }
+        private fun kick() { if (visible) { handler.removeCallbacks(frame); handler.post(frame) } }
         override fun onDestroy() { handler.removeCallbacks(frame); PhotoLive.prefs(ctx).unregisterOnSharedPreferenceChangeListener(this); super.onDestroy() }
         override fun onSharedPreferenceChanged(p: SharedPreferences?, key: String?) { load(next = false); if (!visible) draw() }
         override fun onSurfaceChanged(holder: SurfaceHolder, format: Int, width: Int, height: Int) {
@@ -77,7 +86,7 @@ class PortraitWallpaperService : WallpaperService() {
         private fun drawPhoto(c: Canvas, b: Bitmap, t: Float, alpha: Int) {
             val base = maxOf(w / b.width.toFloat(), h / b.height.toFloat())
             val z = base * (1.06f + 0.05f * sin(t / 9f))
-            val dx = (w - b.width * z) / 2 + 22f * sin(t / 13f); val dy = (h - b.height * z) / 2 + 30f * sin(t / 11f)
+            val dx = (w - b.width * z) / 2 + 22f * sin(t / 13f) - (fx.parallax - 0.5f) * w * 0.08f; val dy = (h - b.height * z) / 2 + 30f * sin(t / 11f)
             val m = Matrix().apply { setScale(z, z); postTranslate(dx, dy) }
             paint.alpha = alpha; c.drawBitmap(b, m, paint); paint.alpha = 255
         }
@@ -88,6 +97,7 @@ class PortraitWallpaperService : WallpaperService() {
             try {
                 val now = SystemClock.uptimeMillis(); val t = (now - t0) / 1000f
                 val accent = accent()
+                fx.step()
                 c.drawColor(Color.BLACK)
                 val fade = ((now - switchedAt) / 1200f).coerceIn(0f, 1f)
                 prev?.takeIf { fade < 1f }?.let { drawPhoto(c, it, t, 255) }
@@ -115,6 +125,7 @@ class PortraitWallpaperService : WallpaperService() {
                     "analog3d" -> Clock3D.analog(c, w / 2f, h * 0.17f, w * 0.2f, wall, accent, t * 0.6f)
                     "digital3d" -> Clock3D.digital(c, w / 2f, h * 0.17f, w * 0.22f, wall, accent, t * 0.6f, is24, false)
                 }
+                fx.drawRipples(c, accent)
                 // Wordmark
                 val tp = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.WHITE; textSize = w * 0.05f; textAlign = Paint.Align.CENTER; typeface = Typeface.DEFAULT_BOLD; setShadowLayer(18f, 0f, 0f, accent) }
                 c.drawText("S7R-d", w / 2f, h - w * 0.12f, tp)

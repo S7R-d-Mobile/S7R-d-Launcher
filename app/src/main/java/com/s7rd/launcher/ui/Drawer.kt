@@ -1,5 +1,11 @@
 package com.s7rd.launcher.ui
 
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.RepeatMode
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.border
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.animation.togetherWith
 import androidx.compose.ui.graphics.graphicsLayer
@@ -195,7 +201,14 @@ fun AppDrawer(
                     (androidx.compose.animation.slideOutHorizontally(tween(180)) { -it * d / 3 } + androidx.compose.animation.fadeOut(tween(150)))
             }) { _ ->
         LazyVerticalGrid(
-            columns = if (s.drawerStyle == com.s7rd.launcher.DrawerStyle.List) GridCells.Fixed(1) else GridCells.Adaptive(minSize = (s.iconSize + 30).dp),
+            columns = when (s.drawerStyle) {
+                com.s7rd.launcher.DrawerStyle.List -> GridCells.Fixed(1)
+                com.s7rd.launcher.DrawerStyle.Honeycomb -> GridCells.Fixed(s.gridColumns.coerceIn(4, 6))
+                com.s7rd.launcher.DrawerStyle.Compact -> GridCells.Adaptive(minSize = (s.iconSize + 8).dp)
+                com.s7rd.launcher.DrawerStyle.Bubbles -> GridCells.Adaptive(minSize = (s.iconSize + 36).dp)
+                com.s7rd.launcher.DrawerStyle.Cards -> GridCells.Adaptive(minSize = (s.iconSize + 44).dp)
+                else -> GridCells.Adaptive(minSize = (s.iconSize + 30).dp)
+            },
             modifier = Modifier.fillMaxSize().nestedScroll(pullToClose),
             contentPadding = PaddingValues(bottom = 24.dp),
         ) {
@@ -205,8 +218,8 @@ fun AppDrawer(
                 }
                 itemsIndexed(list, key = { _, a -> a.key }) { idx, app ->
                     Box(Modifier.animateItem(fadeInSpec = tween(160), placementSpec = spring(dampingRatio = 0.8f, stiffness = 500f), fadeOutSpec = tween(120)).drawerItemFx(idx)) {
-                    Box(contentAlignment = if (s.drawerStyle == com.s7rd.launcher.DrawerStyle.List) Alignment.CenterStart else Alignment.Center) {
-                        AppTile(app, s, true, { query = ""; onLaunch(app) }, vm = vm, row = s.drawerStyle == com.s7rd.launcher.DrawerStyle.List) { close ->
+                    Box(Modifier.drawerDesign(s.drawerStyle, idx, s.gridColumns.coerceIn(4, 6)), contentAlignment = if (s.drawerStyle == com.s7rd.launcher.DrawerStyle.List) Alignment.CenterStart else Alignment.Center) {
+                        AppTile(app, s, s.drawerStyle !in setOf(com.s7rd.launcher.DrawerStyle.Bubbles, com.s7rd.launcher.DrawerStyle.Compact), { query = ""; onLaunch(app) }, vm = vm, row = s.drawerStyle == com.s7rd.launcher.DrawerStyle.List) { close ->
                             DropdownMenuItem(text = { Text(if (vm.onHome(app)) "Remove from home" else "Add to home") }, onClick = { close(); vm.toggleHome(app) })
                             DropdownMenuItem(
                                 text = { Text(if (vm.inDock(app)) "Remove from dock" else "Add to dock") },
@@ -277,4 +290,23 @@ fun Modifier.drawerItemFx(index: Int): Modifier {
         }
         else -> this
     }
+}
+
+/** Visual designs for the app drawer: glass cards, honeycomb rows, floating bubbles. */
+@Composable
+fun Modifier.drawerDesign(style: com.s7rd.launcher.DrawerStyle, idx: Int, cols: Int): Modifier = when (style) {
+    com.s7rd.launcher.DrawerStyle.Cards -> this.padding(5.dp).clip(RoundedCornerShape(20.dp))
+        .background(Brush.linearGradient(listOf(Color(0x2EFFFFFF), Color(0x0FFFFFFF))))
+        .border(1.dp, Brush.linearGradient(listOf(Purple.copy(alpha = 0.7f), Color(0x22FFFFFF))), RoundedCornerShape(20.dp)).padding(vertical = 8.dp)
+    com.s7rd.launcher.DrawerStyle.Honeycomb -> {
+        val odd = (idx / cols) % 2 == 1
+        this.graphicsLayer { translationX = if (odd) size.width * 0.25f else -size.width * 0.15f; translationY = -(idx / cols) * size.height * 0.12f }
+    }
+    com.s7rd.launcher.DrawerStyle.Bubbles -> {
+        val lite = LocalLite.current
+        val bob = if (lite) 0f else rememberInfiniteTransition(label = "bob").animateFloat(-1f, 1f, infiniteRepeatable(tween(1800 + (idx % 5) * 260), RepeatMode.Reverse), label = "b").value
+        this.padding(6.dp).graphicsLayer { translationY = bob * 6f }.clip(CircleShape)
+            .background(Brush.radialGradient(listOf(Purple.copy(alpha = 0.35f), Color(0x14FFFFFF)))).border(1.dp, Color(0x40FFFFFF), CircleShape).padding(10.dp)
+    }
+    else -> this
 }

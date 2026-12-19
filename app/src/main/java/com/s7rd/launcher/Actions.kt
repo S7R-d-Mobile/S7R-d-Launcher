@@ -54,9 +54,7 @@ object Actions {
 
     /** Sets one of the bundled S7R-d wallpapers. which: FLAG_SYSTEM, FLAG_LOCK, or both. */
     fun applyWallpaper(ctx: Context, name: String, which: Int) {
-        ctx.assets.open("wallpapers/$name.jpg").use {
-            WallpaperManager.getInstance(ctx).setStream(it, null, true, which)
-        }
+        WallFit.set(ctx, { ctx.assets.open("wallpapers/$name.jpg") }, which)
     }
 
     fun liveWallpaperIntent(ctx: Context) = Intent(WallpaperManager.ACTION_CHANGE_LIVE_WALLPAPER)

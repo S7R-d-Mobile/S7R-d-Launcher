@@ -35,7 +35,7 @@ fun nearestAccent(hex: String): AccentColor? = runCatching {
 }.getOrNull()
 
 enum class BarStyle(val label: String) { Glow("Accent glow"), Pattern("Grid pattern"), Solid("Solid dark"), Clear("See-through") }
-enum class DrawerStyle(val label: String) { Grid("Grid"), List("List") }
+enum class DrawerStyle(val label: String) { Grid("Grid"), List("List"), Cards("Glass cards"), Honeycomb("Honeycomb"), Bubbles("Bubbles"), Compact("Compact") }
 enum class DrawerSort(val label: String) { Name("A–Z"), MostUsed("Most used") }
 enum class DockStyle(val label: String) { Glass("Glass"), Accent("Accent"), Floating("Floating"), Line("Minimal line") }
 enum class SidePanelSide(val label: String) { Right("Right edge"), Left("Left edge"), Off("Off") }

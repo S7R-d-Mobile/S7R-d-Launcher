@@ -129,6 +129,16 @@ fun LauncherRoot(vm: LauncherViewModel, homePressed: Flow<Unit>) {
     val fastI = androidx.compose.animation.core.tween<androidx.compose.ui.unit.IntOffset>(160, easing = androidx.compose.animation.core.FastOutSlowInEasing)
     // Stop the animated HUD while something covers the home page, so the open page gets the whole CPU/GPU.
     val covered = drawerOpen || settingsOpen || linkOpen || tool != null || pager.currentPage != homePage
+    // Let the wallpaper follow the home pages (parallax on S7R-d live wallpapers and on wide pictures).
+    val rootView = androidx.compose.ui.platform.LocalView.current
+    LaunchedEffect(pager, pages) {
+        val wpm = android.app.WallpaperManager.getInstance(ctx)
+        androidx.compose.runtime.snapshotFlow { pager.currentPage + pager.currentPageOffsetFraction }.collect { pos ->
+            val token = rootView.windowToken ?: return@collect
+            val step = if (pages > 1) 1f / (pages - 1) else 0f
+            runCatching { wpm.setWallpaperOffsetSteps(step, 0f); wpm.setWallpaperOffsets(token, if (pages > 1) (pos / (pages - 1)).coerceIn(0f, 1f) else 0.5f, 0.5f) }
+        }
+    }
     androidx.compose.runtime.CompositionLocalProvider(LocalCommands provides commands, LocalLite provides lite, LocalPaused provides covered) {
     MaterialTheme(colorScheme = s7rdColors()) {
         Box(Modifier.fillMaxSize()) {

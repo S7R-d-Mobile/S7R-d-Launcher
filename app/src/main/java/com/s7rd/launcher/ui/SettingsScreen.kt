@@ -360,6 +360,20 @@ fun SettingsScreen(vm: LauncherViewModel, onClose: () -> Unit, onOpenLink: () ->
                     }
                 }
                 Text("Tip: with a 3D clock on the wallpaper, set the home clock to Minimal or turn it off so you don't see two.", color = Color.White.copy(alpha = 0.5f), fontSize = 11.sp)
+                val lp = remember { ctx.getSharedPreferences("launcher", 0) }
+                var power by remember { mutableStateOf(runCatching { com.s7rd.launcher.LivePower.valueOf(lp.getString("livePower", null)!!) }.getOrDefault(com.s7rd.launcher.LivePower.Auto)) }
+                var ripple by remember { mutableStateOf(lp.getBoolean("liveRipple", true)) }
+                Text("Live wallpaper battery use", color = Color.White, fontSize = 13.sp, modifier = Modifier.padding(top = 10.dp))
+                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    com.s7rd.launcher.LivePower.entries.forEach { m -> FilterChip(selected = power == m, onClick = { power = m; lp.edit().putString("livePower", m.name).apply() }, label = { Text(m.label, fontSize = 12.sp) }) }
+                }
+                Text(when (power) {
+                    com.s7rd.launcher.LivePower.Auto -> "Smooth normally. Switches to Battery saver when the phone's battery saver is on or the battery is at 20% or below."
+                    com.s7rd.launcher.LivePower.Smooth -> "30 frames a second. Slows down after a minute without touches."
+                    com.s7rd.launcher.LivePower.Balanced -> "20 frames a second. Slows to 2 a second after 25 s without touches."
+                    com.s7rd.launcher.LivePower.Saver -> "10 frames a second, and nearly still (1 a second) after 10 s without touches."
+                }, color = Color.White.copy(alpha = 0.5f), fontSize = 11.sp)
+                SwitchRow("Ripple where I touch the home screen", ripple) { v -> ripple = v; lp.edit().putBoolean("liveRipple", v).apply() }
             }
         }
         if (show("wall", "Live scenes animated live wallpapers")) item {
@@ -764,7 +778,7 @@ fun SettingsScreen(vm: LauncherViewModel, onClose: () -> Unit, onOpenLink: () ->
         item {
             Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
                 Wordmark(size = 18)
-                Text("BUILT DIFFERENT · v2.8", color = Purple, fontSize = 10.sp, letterSpacing = 4.sp, fontWeight = FontWeight.Black)
+                Text("BUILT DIFFERENT · v2.9", color = Purple, fontSize = 10.sp, letterSpacing = 4.sp, fontWeight = FontWeight.Black)
             }
         }
     }
